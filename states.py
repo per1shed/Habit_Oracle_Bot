@@ -23,6 +23,20 @@ class HabitStates(StatesGroup):
     waiting_for_sport_feeling = State()
     waiting_for_sport_notes = State()
     
+    # Пользовательские привычки
+    waiting_for_custom_habit_name = State()
+    waiting_for_custom_habit_type = State()
+    waiting_for_custom_habit_value = State()
+    waiting_for_custom_habit_notes = State()
+    
+    # Настройки целей
+    waiting_for_goal_type = State()
+    waiting_for_goal_value = State()
+    
+    # Настройки напоминаний
+    waiting_for_reminder_hour = State()
+    waiting_for_reminder_minute = State()
+    
     # Общие
     waiting_for_reminder_time = State()
     waiting_for_goal_setting = State()

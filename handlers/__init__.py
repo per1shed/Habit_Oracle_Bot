@@ -7,3 +7,4 @@ from . import settings
 from . import export
 from . import habits
 from . import reminders
+from . import custom_habits

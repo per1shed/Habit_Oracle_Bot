@@ -10,7 +10,7 @@ from config import BOT_TOKEN
 from database import init_db
 from handlers import (
     start, predictor, action_helper, simulator, stats, 
-    settings, export, habits, reminders
+    settings, export, habits, reminders, custom_habits
 )
 
 async def main():
@@ -31,6 +31,9 @@ async def main():
     reminders.setup_scheduler(scheduler, bot)
     scheduler.start()
     
+    # Загружаем все напоминания из базы
+    await reminders.load_all_reminders()
+    
     # Подключаем все роутеры
     dp.include_router(start.router)
     dp.include_router(predictor.router)
@@ -39,8 +42,9 @@ async def main():
     dp.include_router(stats.router)
     dp.include_router(settings.router)
     dp.include_router(export.router)
-    dp.include_router(habits.router)      # Здесь новый обработчик для сна
+    dp.include_router(habits.router)
     dp.include_router(reminders.router)
+    dp.include_router(custom_habits.router)
     
     # Запуск бота
     await bot.delete_webhook(drop_pending_updates=True)

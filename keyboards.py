@@ -1,5 +1,4 @@
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
-
 # Главное меню
 main_menu = ReplyKeyboardMarkup(
     keyboard=[
@@ -161,3 +160,157 @@ sport_confirm_keyboard = InlineKeyboardMarkup(inline_keyboard=[
         InlineKeyboardButton(text="🔄 Изменить", callback_data="sport_change")
     ]
 ])
+
+# Добавьте в главное меню новую кнопку
+main_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [KeyboardButton(text="🏋️ Спорт"), KeyboardButton(text="😴 Сон"), KeyboardButton(text="💼 Работа")],
+        [KeyboardButton(text="🔮 Предсказание"), KeyboardButton(text="🤔 Что делать")],
+        [KeyboardButton(text="🌍 Симулятор"), KeyboardButton(text="📊 Статистика")],
+        [KeyboardButton(text="⚙️ Настройки"), KeyboardButton(text="📥 Экспорт данных")],
+        [KeyboardButton(text="➕ Добавить привычку"), KeyboardButton(text="🗑️ Удалить привычку")]  # новые кнопки
+    ],
+    resize_keyboard=True
+)
+
+# Клавиатура для выбора типа привычки
+habit_type_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="⏱️ Время (часы)", callback_data="habit_type_time"),
+        InlineKeyboardButton(text="🔢 Количество (разы)", callback_data="habit_type_count")
+    ],
+    [
+        InlineKeyboardButton(text="✅ Да/Нет", callback_data="habit_type_bool"),
+        InlineKeyboardButton(text="⭐ Оценка (1-10)", callback_data="habit_type_rating")
+    ]
+])
+
+# Клавиатура для управления привычками
+def create_habits_keyboard(habits):
+    """Создает клавиатуру со списком привычек пользователя"""
+    buttons = []
+    for habit_id, habit_name, habit_type in habits:
+        type_emoji = {
+            'time': '⏱️',
+            'count': '🔢',
+            'bool': '✅',
+            'rating': '⭐'
+        }.get(habit_type, '📝')
+        buttons.append([KeyboardButton(text=f"{type_emoji} {habit_name}")])
+    return ReplyKeyboardMarkup(keyboard=buttons, resize_keyboard=True) if buttons else None
+
+# Клавиатура для удаления привычек
+def create_delete_habits_keyboard(habits):
+    """Создает клавиатуру для удаления привычек"""
+    buttons = []
+    for habit_id, habit_name, habit_type in habits:
+        buttons.append([InlineKeyboardButton(text=f"❌ {habit_name}", callback_data=f"delete_habit_{habit_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons) if buttons else None
+
+
+# ==================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ ПОЛЬЗОВАТЕЛЬСКИХ ПРИВЫЧЕК ====================
+def get_type_emoji(habit_type: str) -> str:
+    emojis = {
+        'time': '⏱️',
+        'count': '🔢',
+        'bool': '✅',
+        'rating': '⭐'
+    }
+    return emojis.get(habit_type, '📝')
+
+def get_type_text(habit_type: str) -> str:
+    texts = {
+        'time': 'Время (часы)',
+        'count': 'Количество (разы)',
+        'bool': 'Да/Нет',
+        'rating': 'Оценка (1-10)'
+    }
+    return texts.get(habit_type, 'Неизвестно')
+
+def format_value(value, habit_type: str) -> str:
+    if habit_type == 'time':
+        return f"{value} часов"
+    elif habit_type == 'count':
+        return f"{value} раз"
+    elif habit_type == 'bool':
+        return "Да" if value else "Нет"
+    elif habit_type == 'rating':
+        return f"{value}/10"
+    return str(value)
+
+
+# ==================== ДИНАМИЧЕСКОЕ ГЛАВНОЕ МЕНЮ ====================
+async def get_dynamic_main_menu(user_id: int):
+    """Создает главное меню с учетом пользовательских привычек"""
+    from database import get_user_custom_habits
+    
+    # Базовое меню
+    menu_keyboard = [
+        [KeyboardButton(text="🏋️ Спорт"), KeyboardButton(text="😴 Сон"), KeyboardButton(text="💼 Работа")],
+        [KeyboardButton(text="🔮 Предсказание"), KeyboardButton(text="🤔 Что делать")],
+        [KeyboardButton(text="🌍 Симулятор"), KeyboardButton(text="📊 Статистика")],
+        [KeyboardButton(text="⚙️ Настройки"), KeyboardButton(text="📥 Экспорт данных")],
+        [KeyboardButton(text="➕ Добавить привычку"), KeyboardButton(text="🗑️ Удалить привычку")]
+    ]
+    
+    # Добавляем пользовательские привычки
+    habits = await get_user_custom_habits(user_id)
+    for _, name, h_type in habits:
+        menu_keyboard.append([KeyboardButton(text=f"{get_type_emoji(h_type)} {name}")])
+    
+    return ReplyKeyboardMarkup(keyboard=menu_keyboard, resize_keyboard=True)
+
+
+# ==================== КЛАВИАТУРЫ ДЛЯ НАСТРОЕК ====================
+
+# Клавиатура для выбора цели
+goal_choice_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="🏋️ Спорт (дней в неделю)", callback_data="goal_sport"),
+        InlineKeyboardButton(text="😴 Сон (часов в сутки)", callback_data="goal_sleep")
+    ],
+    [
+        InlineKeyboardButton(text="💼 Работа (дней в неделю)", callback_data="goal_work"),
+        InlineKeyboardButton(text="❌ Отмена", callback_data="goal_cancel")
+    ]
+])
+
+# Клавиатура для выбора часов напоминания
+def create_reminder_hours_keyboard():
+    """Создает клавиатуру с часами от 0 до 23"""
+    buttons = []
+    row = []
+    for hour in range(0, 24):
+        row.append(InlineKeyboardButton(text=f"{hour:02d}", callback_data=f"reminder_hour_{hour}"))
+        if len(row) == 6:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+# Клавиатура для выбора минут напоминания
+def create_reminder_minutes_keyboard():
+    """Создает клавиатуру с минутами"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="00", callback_data="reminder_minute_0"),
+            InlineKeyboardButton(text="15", callback_data="reminder_minute_15"),
+            InlineKeyboardButton(text="30", callback_data="reminder_minute_30"),
+            InlineKeyboardButton(text="45", callback_data="reminder_minute_45")
+        ]
+    ])
+
+# Клавиатура для управления напоминаниями
+reminder_control_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="⏰ Включить напоминания", callback_data="reminder_enable"),
+        InlineKeyboardButton(text="🔕 Выключить напоминания", callback_data="reminder_disable")
+    ],
+    [
+        InlineKeyboardButton(text="🕐 Изменить время", callback_data="reminder_change_time"),
+        InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_settings")
+    ]
+])
+
+

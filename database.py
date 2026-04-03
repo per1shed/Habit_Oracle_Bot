@@ -42,6 +42,20 @@ async def init_db():
             )
         ''')
         
+        # Таблица пользовательских привычек
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS custom_habits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                habit_name TEXT,
+                habit_type TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                is_active INTEGER DEFAULT 1,
+                FOREIGN KEY(user_id) REFERENCES users(user_id),
+                UNIQUE(user_id, habit_name)
+            )
+        ''')
+        
         await db.commit()
 
 async def register_user(user_id: int, username: str = None):
@@ -53,7 +67,6 @@ async def register_user(user_id: int, username: str = None):
         await db.commit()
 
 async def add_action(user_id: int, action_type: str, value: float = 1.0, metadata: dict = None):
-    """Добавление действия с дополнительными данными"""
     async with aiosqlite.connect(DB_NAME) as db:
         metadata_json = json.dumps(metadata, ensure_ascii=False) if metadata else None
         await db.execute(
@@ -200,3 +213,66 @@ async def export_user_data(user_id: int):
             df = pd.DataFrame(rows, columns=['date', 'action_type', 'value', 'metadata', 'timestamp'])
             return df
         return pd.DataFrame()
+
+# ==================== ПОЛЬЗОВАТЕЛЬСКИЕ ПРИВЫЧКИ ====================
+async def add_custom_habit(user_id: int, habit_name: str, habit_type: str):
+    """Добавляет новую пользовательскую привычку"""
+    async with aiosqlite.connect(DB_NAME) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO custom_habits (user_id, habit_name, habit_type, is_active) VALUES (?, ?, ?, 1)",
+            (user_id, habit_name, habit_type)
+        )
+        await db.commit()
+
+async def get_user_custom_habits(user_id: int):
+    """Получает все активные привычки пользователя"""
+    async with aiosqlite.connect(DB_NAME) as db:
+        cursor = await db.execute(
+            "SELECT id, habit_name, habit_type FROM custom_habits WHERE user_id = ? AND is_active = 1",
+            (user_id,)
+        )
+        return await cursor.fetchall()
+
+async def delete_custom_habit(user_id: int, habit_name: str):
+    """Удаляет привычку пользователя"""
+    async with aiosqlite.connect(DB_NAME) as db:
+        await db.execute(
+            "DELETE FROM custom_habits WHERE user_id = ? AND habit_name = ?",
+            (user_id, habit_name)
+        )
+        await db.commit()
+
+async def get_custom_habit_actions(user_id: int, habit_name: str, days: int = 30):
+    """Получает историю действий по пользовательской привычке"""
+    async with aiosqlite.connect(DB_NAME) as db:
+        cursor = await db.execute(
+            '''
+            SELECT value, metadata, timestamp 
+            FROM actions 
+            WHERE user_id = ? AND action_type = ? AND timestamp >= datetime('now', ?)
+            ORDER BY timestamp DESC
+            ''',
+            (user_id, f"custom_{habit_name}", f'-{days} days')
+        )
+        rows = await cursor.fetchall()
+        
+        result = []
+        for row in rows:
+            value, metadata_json, timestamp = row
+            metadata = json.loads(metadata_json) if metadata_json else {}
+            result.append({
+                'value': value,
+                'metadata': metadata,
+                'timestamp': timestamp
+            })
+        return result
+    
+
+async def update_user_goals(user_id: int, goal_type: str, value):
+    """Обновление целей пользователя"""
+    async with aiosqlite.connect(DB_NAME) as db:
+        await db.execute(
+            f"UPDATE users SET {goal_type} = ? WHERE user_id = ?",
+            (value, user_id)
+        )
+        await db.commit()
