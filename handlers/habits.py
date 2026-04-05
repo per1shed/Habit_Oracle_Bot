@@ -1,38 +1,118 @@
 from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
-import re
 from datetime import datetime
+import re
 
 from database import add_action
 from states import HabitStates
 from keyboards import (
-    main_menu, sleep_quality_keyboard, 
-    work_quality_keyboard, sport_type_keyboard,
-    sport_intensity_keyboard, sport_feeling_keyboard,
-    create_hours_keyboard, create_minutes_keyboard, confirm_time_keyboard,
-    create_duration_keyboard, sport_confirm_keyboard
+    main_menu, sleep_quality_keyboard, sleep_hours_keyboard, sleep_minutes_keyboard,
+    sport_type_keyboard, sport_intensity_keyboard, sport_feeling_keyboard,
+    create_duration_keyboard, sport_confirm_keyboard,
+    work_quality_keyboard, create_hours_keyboard, create_minutes_keyboard, confirm_time_keyboard
 )
+
 
 router = Router()
 
 # ==================== СОН ====================
+
+# Клавиатура для выбора часов сна
+sleep_hours_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="4", callback_data="sleep_hours_4"), InlineKeyboardButton(text="5", callback_data="sleep_hours_5"), InlineKeyboardButton(text="6", callback_data="sleep_hours_6")],
+    [InlineKeyboardButton(text="7", callback_data="sleep_hours_7"), InlineKeyboardButton(text="8", callback_data="sleep_hours_8"), InlineKeyboardButton(text="9", callback_data="sleep_hours_9")],
+    [InlineKeyboardButton(text="10", callback_data="sleep_hours_10"), InlineKeyboardButton(text="11", callback_data="sleep_hours_11"), InlineKeyboardButton(text="12", callback_data="sleep_hours_12")],
+    [InlineKeyboardButton(text="✏️ Своё значение", callback_data="sleep_hours_custom")]
+])
+
+# Клавиатура для выбора минут сна
+sleep_minutes_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="00", callback_data="sleep_minutes_0"), InlineKeyboardButton(text="15", callback_data="sleep_minutes_15")],
+    [InlineKeyboardButton(text="30", callback_data="sleep_minutes_30"), InlineKeyboardButton(text="45", callback_data="sleep_minutes_45")]
+])
+
+# Клавиатура для оценки качества сна
+sleep_quality_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="😴 Отличный", callback_data="sleep_quality_excellent"),
+        InlineKeyboardButton(text="😊 Хороший", callback_data="sleep_quality_good")
+    ],
+    [
+        InlineKeyboardButton(text="😐 Нормальный", callback_data="sleep_quality_normal"),
+        InlineKeyboardButton(text="😞 Плохой", callback_data="sleep_quality_bad")
+    ],
+    [
+        InlineKeyboardButton(text="😫 Ужасный", callback_data="sleep_quality_terrible")
+    ]
+])
+
 @router.message(F.text == "😴 Сон")
 async def mark_sleep_start(message: Message, state: FSMContext):
     await state.set_state(HabitStates.waiting_for_sleep_hours)
     await message.answer(
         "😴 *Отмечаем сон*\n\n"
-        "Сколько часов вы спали?\n"
-        "Введите число (например: 7.5 или 8):",
+        "Сколько часов вы спали?",
         parse_mode="Markdown",
-        reply_markup=None
+        reply_markup=sleep_hours_keyboard
     )
 
+@router.callback_query(lambda c: c.data.startswith('sleep_hours_'))
+async def sleep_hours_selected(callback: CallbackQuery, state: FSMContext):
+    hours_value = callback.data.split('_')[2]
+    
+    if hours_value == 'custom':
+        await callback.message.edit_text(
+            "😴 *Отмечаем сон*\n\n"
+            "Введите количество часов (например: 7.5):\n\n"
+            "Или отправьте /cancel для отмены.",
+            parse_mode="Markdown"
+        )
+        await callback.answer()
+        return
+    
+    hours = float(hours_value)
+    await state.update_data(sleep_hours=hours)
+    await state.set_state(HabitStates.waiting_for_sleep_minutes)
+    
+    await callback.message.edit_text(
+        f"😴 *Сон:* {hours:.0f} часов\n\n"
+        f"Выберите минуты:",
+        parse_mode="Markdown",
+        reply_markup=sleep_minutes_keyboard
+    )
+    await callback.answer()
+
+@router.callback_query(lambda c: c.data.startswith('sleep_minutes_'))
+async def sleep_minutes_selected(callback: CallbackQuery, state: FSMContext):
+    minutes = int(callback.data.split('_')[2])
+    data = await state.get_data()
+    hours = data.get('sleep_hours')
+    
+    total_hours = hours + minutes / 60
+    await state.update_data(sleep_hours=total_hours)
+    await state.set_state(HabitStates.waiting_for_sleep_quality)
+    
+    # Импортируем клавиатуру качества сна (убедитесь, что она определена)
+    from keyboards import sleep_quality_keyboard
+    
+    await callback.message.edit_text(
+        f"😴 *Сон:* {total_hours:.1f} часов\n\n"
+        f"Оцените качество сна:",
+        parse_mode="Markdown",
+        reply_markup=sleep_quality_keyboard
+    )
+    await callback.answer()
+
 @router.message(HabitStates.waiting_for_sleep_hours)
-async def mark_sleep_hours(message: Message, state: FSMContext):
+async def sleep_custom_hours(message: Message, state: FSMContext):
+    if message.text == "/cancel":
+        await state.clear()
+        await message.answer("❌ Отмена.", reply_markup=main_menu)
+        return
+    
     try:
         hours = float(message.text.replace(',', '.'))
-        
         if hours < 0 or hours > 24:
             await message.answer("❓ Введите корректное количество часов (0-24):")
             return
@@ -40,15 +120,16 @@ async def mark_sleep_hours(message: Message, state: FSMContext):
         await state.update_data(sleep_hours=hours)
         await state.set_state(HabitStates.waiting_for_sleep_quality)
         
+        from keyboards import sleep_quality_keyboard
+        
         await message.answer(
             f"😴 *Сон:* {hours} часов\n\n"
             f"Оцените качество сна:",
             parse_mode="Markdown",
             reply_markup=sleep_quality_keyboard
         )
-        
     except ValueError:
-        await message.answer("❓ Введите число (например: 7.5 или 8):")
+        await message.answer("❓ Введите число (например: 7.5):")
 
 @router.callback_query(lambda c: c.data.startswith('sleep_quality_'))
 async def sleep_quality_selected(callback: CallbackQuery, state: FSMContext):
@@ -532,3 +613,5 @@ async def sport_notes_input(message: Message, state: FSMContext):
     )
     
     await state.clear()
+
+

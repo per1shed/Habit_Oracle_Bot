@@ -23,20 +23,56 @@ class HabitStates(StatesGroup):
     waiting_for_sport_feeling = State()
     waiting_for_sport_notes = State()
     
+    # Вес и рост
+    waiting_for_weight = State()
+    waiting_for_height = State()
+    
     # Пользовательские привычки
     waiting_for_custom_habit_name = State()
     waiting_for_custom_habit_type = State()
     waiting_for_custom_habit_value = State()
     waiting_for_custom_habit_notes = State()
+    waiting_for_custom_habit_hour = State()
+    waiting_for_custom_habit_minute = State()
+    waiting_for_custom_habit_rating = State()
     
-    # Настройки целей
-    waiting_for_goal_type = State()
-    waiting_for_goal_value = State()
+    # Заметки
+    waiting_for_note_title = State()
+    waiting_for_note_content = State()
+    waiting_for_note_date = State()
+    waiting_for_note_delete = State()
     
-    # Настройки напоминаний
+    # События
+    waiting_for_event_title = State()
+    waiting_for_event_date = State()
+    waiting_for_event_time = State()
+    waiting_for_event_delete = State()
+    
+    # Финансы
+    waiting_for_finance_type = State()
+    waiting_for_finance_amount = State()
+    waiting_for_finance_category = State()
+    waiting_for_finance_notes = State()
+    waiting_for_exchange_rate = State()
+    waiting_for_budget_amount = State()
+    waiting_for_goal_amount = State()
+    
+    # Таймеры и будильники
+    waiting_for_alarm_time = State()
+    waiting_for_alarm_message = State()
+    waiting_for_timer_minutes = State()
     waiting_for_reminder_hour = State()
     waiting_for_reminder_minute = State()
     
-    # Общие
+    # Настройки
     waiting_for_reminder_time = State()
-    waiting_for_goal_setting = State()
+    waiting_for_goal_type = State()
+    waiting_for_goal_value = State()
+
+    waiting_for_sleep_minutes = State()  # Добавить
+
+    # Для будильника
+    waiting_for_alarm_hour = State()
+    waiting_for_alarm_minute = State()
+    waiting_for_alarm_time = State()
+    waiting_for_alarm_message = State()
