@@ -68,15 +68,16 @@ async def get_exchange_rates(base_currency: str = 'RUB') -> dict:
     
     return None
 
-@router.message(F.text == "💱 Курс валют")
-async def currency_menu(message: Message):
+@router.callback_query(lambda c: c.data == "fin_currency")
+async def currency_menu(callback: CallbackQuery):
     keyboard = create_currency_keyboard()
-    await message.answer(
+    await callback.message.edit_text(
         "💱 *Выбор валюты*\n\n"
         "Выберите вашу родную валюту:",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data.startswith('base_currency_'))
 async def get_currency_rates(callback: CallbackQuery):
@@ -149,38 +150,39 @@ async def change_base_currency(callback: CallbackQuery):
 
 
 # ==================== ОСНОВНЫЕ ФУНКЦИИ ФИНАНСОВ ====================
-@router.message(F.text == "💰 Финансы")
-async def finance_main(message: Message):
-    await message.answer(
+@router.callback_query(lambda c: c.data == "menu_finance")
+async def finance_main(callback: CallbackQuery):
+    await callback.message.edit_text(
         "💰 *Финансовый учет*\n\n"
         "Выберите действие:",
         parse_mode="Markdown",
         reply_markup=finance_menu
     )
+    await callback.answer()
 
-@router.message(F.text == "💰 Доход")
-async def add_income_start(message: Message, state: FSMContext):
+@router.callback_query(lambda c: c.data == "fin_income")
+async def add_income_start(callback: CallbackQuery, state: FSMContext):
     await state.update_data(transaction_type="income")
     await state.set_state(HabitStates.waiting_for_finance_amount)
-    await message.answer(
+    await callback.message.edit_text(
         "💰 *Доход*\n\n"
         "Введите сумму дохода в рублях:\n\n"
         "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown",
-        reply_markup=None
+        parse_mode="Markdown"
     )
+    await callback.answer()
 
-@router.message(F.text == "💸 Расход")
-async def add_expense_start(message: Message, state: FSMContext):
+@router.callback_query(lambda c: c.data == "fin_expense")
+async def add_expense_start(callback: CallbackQuery, state: FSMContext):
     await state.update_data(transaction_type="expense")
     await state.set_state(HabitStates.waiting_for_finance_amount)
-    await message.answer(
+    await callback.message.edit_text(
         "💸 *Расход*\n\n"
         "Введите сумму расхода в рублях:\n\n"
         "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown",
-        reply_markup=None
+        parse_mode="Markdown"
     )
+    await callback.answer()
 
 @router.message(HabitStates.waiting_for_finance_amount)
 async def finance_amount(message: Message, state: FSMContext):
@@ -277,14 +279,18 @@ async def finance_category(callback: CallbackQuery, state: FSMContext):
         f"{emoji} {category}: {amount} руб.",
         parse_mode="Markdown"
     )
-    await callback.message.answer("Выберите следующее действие:", reply_markup=finance_menu)
+    await callback.message.answer(
+        "💰 *Финансовый учет*\n\nВыберите действие:",
+        parse_mode="Markdown",
+        reply_markup=finance_menu
+    )
     await callback.answer()
 
 
-@router.message(F.text == "🎯 Бюджет")
-async def budget_start(message: Message):
-    budget = await get_budget(message.from_user.id)
-    stats = await get_finance_stats(message.from_user.id, 30)
+@router.callback_query(lambda c: c.data == "fin_budget")
+async def budget_start(callback: CallbackQuery):
+    budget = await get_budget(callback.from_user.id)
+    stats = await get_finance_stats(callback.from_user.id, 30)
     
     expense_total = 0
     for stat in stats:
@@ -313,21 +319,22 @@ async def budget_start(message: Message):
         [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_finance_menu")]
     ])
     
-    await message.answer(budget_text, parse_mode="Markdown", reply_markup=budget_keyboard)
+    await callback.message.edit_text(budget_text, parse_mode="Markdown", reply_markup=budget_keyboard)
+    await callback.answer()
 
-@router.message(F.text == "📈 Отчет")
-async def finance_report(message: Message):
-    transactions = await get_transactions(message.from_user.id, 30)
+@router.callback_query(lambda c: c.data == "fin_report")
+async def finance_report(callback: CallbackQuery):
+    transactions = await get_transactions(callback.from_user.id, 30)
     
     if not transactions:
-        await message.answer(
+        await callback.message.edit_text(
             "📭 У вас пока нет финансовых операций.\n\n"
             "Добавьте доход или расход, чтобы увидеть отчет!",
             reply_markup=finance_menu
         )
+        await callback.answer()
         return
     
-    # Группировка по категориям
     expenses_by_category = {}
     income_by_category = {}
     
@@ -351,16 +358,23 @@ async def finance_report(message: Message):
         for category, amount in sorted(income_by_category.items(), key=lambda x: x[1], reverse=True):
             report_text += f"• {category}: {amount:,.2f} руб.\n"
     
-    await message.answer(report_text, parse_mode="Markdown", reply_markup=finance_menu)
+    await callback.message.edit_text(report_text, parse_mode="Markdown", reply_markup=finance_menu)
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data == "back_to_finance_menu")
 async def back_to_finance_menu(callback: CallbackQuery):
-    await callback.message.delete()
-    await callback.message.answer(
-        "💰 *Финансовый учет*\n\nВыберите действие:",
-        parse_mode="Markdown",
-        reply_markup=finance_menu
-    )
+    try:
+        await callback.message.edit_text(
+            "💰 *Финансовый учет*\n\nВыберите действие:",
+            parse_mode="Markdown",
+            reply_markup=finance_menu
+        )
+    except Exception:
+        await callback.message.answer(
+            "💰 *Финансовый учет*\n\nВыберите действие:",
+            parse_mode="Markdown",
+            reply_markup=finance_menu
+        )
     await callback.answer()
 
 @router.callback_query(lambda c: c.data == "set_budget")

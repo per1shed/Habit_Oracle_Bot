@@ -1,5 +1,5 @@
 from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 from datetime import datetime, date, timedelta
 import calendar
@@ -14,16 +14,13 @@ months_ru = ['Январь', 'Февраль', 'Март', 'Апрель', 'Ма
              'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
 
 # Меню заметок
-notes_menu = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="➕ Новая заметка")],
-        [KeyboardButton(text="📋 Мои заметки")],
-        [KeyboardButton(text="📅 Календарь событий")],
-        [KeyboardButton(text="➕ Новое событие")],
-        [KeyboardButton(text="🔙 Назад в главное меню")]
-    ],
-    resize_keyboard=True
-)
+notes_menu = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="➕ Новая заметка", callback_data="notes_new")],
+    [InlineKeyboardButton(text="📋 Мои заметки", callback_data="notes_list")],
+    [InlineKeyboardButton(text="📅 Календарь событий", callback_data="notes_calendar")],
+    [InlineKeyboardButton(text="➕ Новое событие", callback_data="notes_new_event")],
+    [InlineKeyboardButton(text="🔙 Назад в главное меню", callback_data="back_to_main")]
+])
 
 # Функции форматирования дат
 def format_date_iso_to_dm(iso_date: str) -> str:
@@ -136,28 +133,29 @@ def create_time_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=hours)
 
 # ==================== ОСНОВНОЕ МЕНЮ ====================
-@router.message(F.text == "📝 Заметки")
-async def notes_main(message: Message):
-    await message.answer(
+@router.callback_query(lambda c: c.data == "menu_notes")
+async def notes_main(callback: CallbackQuery):
+    await callback.message.edit_text(
         "📝 *Меню заметок и событий*\n\n"
         "Выберите действие:",
         parse_mode="Markdown",
         reply_markup=notes_menu
     )
+    await callback.answer()
 
 # ==================== ЗАМЕТКИ ====================
-@router.message(F.text == "➕ Новая заметка")
-async def new_note_start(message: Message, state: FSMContext):
+@router.callback_query(lambda c: c.data == "notes_new")
+async def new_note_start(callback: CallbackQuery, state: FSMContext):
     await state.set_state(HabitStates.waiting_for_note_title)
-    await message.answer(
+    await callback.message.edit_text(
         "📝 *Новая заметка*\n\n"
         "Введите заголовок заметки:\n\n"
         "Если заметка с таким заголовком уже существует, "
         "новое содержание будет добавлено к существующей заметке.\n\n"
         "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown",
-        reply_markup=None
+        parse_mode="Markdown"
     )
+    await callback.answer()
 
 @router.message(HabitStates.waiting_for_note_title)
 async def new_note_title(message: Message, state: FSMContext):
@@ -234,25 +232,27 @@ async def new_note_content(message: Message, state: FSMContext):
     
     await state.clear()
 
-@router.message(F.text == "📋 Мои заметки")
-async def list_notes(message: Message):
-    notes = await get_notes(message.from_user.id)
+@router.callback_query(lambda c: c.data == "notes_list")
+async def list_notes(callback: CallbackQuery):
+    notes = await get_notes(callback.from_user.id)
     
     if not notes:
-        await message.answer(
+        await callback.message.edit_text(
             "📭 У вас пока нет заметок.\n\n"
             "Используйте «➕ Новая заметка», чтобы создать первую!",
             reply_markup=notes_menu
         )
+        await callback.answer()
         return
     
     keyboard = create_notes_keyboard(notes)
-    await message.answer(
+    await callback.message.edit_text(
         f"📋 *Ваши заметки* (всего: {len(notes)})\n\n"
         f"Выберите заметку для просмотра:",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data.startswith('note_'))
 async def view_note(callback: CallbackQuery):
@@ -322,20 +322,21 @@ async def delete_note_confirm(callback: CallbackQuery):
     await callback.answer()
 
 # ==================== КАЛЕНДАРЬ И СОБЫТИЯ ====================
-@router.message(F.text == "📅 Календарь событий")
-async def show_calendar(message: Message):
+@router.callback_query(lambda c: c.data == "notes_calendar")
+async def show_calendar(callback: CallbackQuery):
     today = date.today()
-    events = await get_events(message.from_user.id)
+    events = await get_events(callback.from_user.id)
     events_dates = list(set([e[3] for e in events]))
     
     keyboard = create_calendar_keyboard(today.year, today.month, events_dates)
-    await message.answer(
+    await callback.message.edit_text(
         "📅 *Календарь событий*\n\n"
         "📌 - есть события\n\n"
         "Выберите дату:",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data.startswith('calendar_'))
 async def calendar_navigation(callback: CallbackQuery):
@@ -415,17 +416,17 @@ async def show_date_events(callback: CallbackQuery):
         )
     await callback.answer()
 
-@router.message(F.text == "➕ Новое событие")
-async def new_event_start(message: Message, state: FSMContext):
-    await state.update_data(date_predefined=False)  # дата не предопределена
+@router.callback_query(lambda c: c.data == "notes_new_event")
+async def new_event_start(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(date_predefined=False)
     await state.set_state(HabitStates.waiting_for_event_title)
-    await message.answer(
+    await callback.message.edit_text(
         "📌 *Новое событие*\n\n"
         "Введите название события:\n\n"
         "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown",
-        reply_markup=None
+        parse_mode="Markdown"
     )
+    await callback.answer()
 
 @router.message(HabitStates.waiting_for_event_title)
 async def new_event_title(message: Message, state: FSMContext):
@@ -529,7 +530,11 @@ async def save_event(callback, state, event_time):
         f"⏰ {event_time if event_time else 'Не указано'}",
         parse_mode="Markdown"
     )
-    await callback.message.answer("Меню заметок:", reply_markup=notes_menu)
+    await callback.message.answer(
+        "📝 *Меню заметок и событий*\n\nВыберите действие:",
+        parse_mode="Markdown",
+        reply_markup=notes_menu
+    )
 
 @router.callback_query(lambda c: c.data.startswith('add_event_to_date_'))
 async def add_event_to_date(callback: CallbackQuery, state: FSMContext):
@@ -604,12 +609,18 @@ async def back_to_calendar(callback: CallbackQuery):
 
 @router.callback_query(lambda c: c.data == "back_to_notes_menu")
 async def back_to_notes_menu(callback: CallbackQuery):
-    await callback.message.delete()
-    await callback.message.answer(
-        "📝 *Меню заметок и событий*\n\nВыберите действие:",
-        parse_mode="Markdown",
-        reply_markup=notes_menu
-    )
+    try:
+        await callback.message.edit_text(
+            "📝 *Меню заметок и событий*\n\nВыберите действие:",
+            parse_mode="Markdown",
+            reply_markup=notes_menu
+        )
+    except Exception:
+        await callback.message.answer(
+            "📝 *Меню заметок и событий*\n\nВыберите действие:",
+            parse_mode="Markdown",
+            reply_markup=notes_menu
+        )
     await callback.answer()
 
 @router.callback_query(lambda c: c.data == "add_event")

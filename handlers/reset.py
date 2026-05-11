@@ -7,15 +7,15 @@ from keyboards import get_dynamic_main_menu
 
 router = Router()
 
-@router.message(F.text == "🗑️ Сбросить данные")
-async def reset_data_confirm(message: Message):
+@router.callback_query(lambda c: c.data == "menu_reset")
+async def reset_data_confirm(callback: CallbackQuery):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(text="✅ Да, сбросить всё", callback_data="confirm_reset"),
             InlineKeyboardButton(text="❌ Нет, отмена", callback_data="cancel_reset")
         ]
     ])
-    await message.answer(
+    await callback.message.edit_text(
         "⚠️ *ВНИМАНИЕ!*\n\n"
         "Вы действительно хотите сбросить ВСЕ свои данные?\n\n"
         "Будут удалены:\n"
@@ -28,6 +28,7 @@ async def reset_data_confirm(message: Message):
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data == "confirm_reset")
 async def confirm_reset(callback: CallbackQuery):

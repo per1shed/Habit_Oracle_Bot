@@ -3,7 +3,7 @@ from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKe
 from aiogram.fsm.context import FSMContext
 
 from database import get_user_goals, update_user_goals, get_reminder_settings, set_reminder, disable_reminder
-from keyboards import get_dynamic_main_menu, settings_menu
+from keyboards import get_dynamic_main_menu
 from states import HabitStates
 
 router = Router()
@@ -34,10 +34,10 @@ def create_sleep_hours_keyboard():
         buttons.append(row)
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
-@router.message(F.text == "⚙️ Настройки")
-async def show_settings(message: Message):
-    goals = await get_user_goals(message.from_user.id)
-    reminder = await get_reminder_settings(message.from_user.id)
+@router.callback_query(lambda c: c.data == "menu_settings")
+async def show_settings(callback: CallbackQuery):
+    goals = await get_user_goals(callback.from_user.id)
+    reminder = await get_reminder_settings(callback.from_user.id)
     
     reminder_status = "✅ Включены" if reminder and reminder['enabled'] else "❌ Выключены"
     reminder_time = reminder['time'] if reminder and reminder['enabled'] else "Не установлено"
@@ -50,7 +50,7 @@ async def show_settings(message: Message):
         [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_main")]
     ])
     
-    await message.answer(
+    await callback.message.edit_text(
         f"⚙️ *Настройки профиля*\n\n"
         f"🎯 *Ваши текущие цели:*\n"
         f"🏋️ Спорт: {goals['sport']} дней в неделю\n"
@@ -62,6 +62,7 @@ async def show_settings(message: Message):
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data.startswith('edit_goal_'))
 async def edit_goal(callback: CallbackQuery, state: FSMContext):

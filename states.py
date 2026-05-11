@@ -57,10 +57,6 @@ class HabitStates(StatesGroup):
     waiting_for_budget_amount = State()
     waiting_for_goal_amount = State()
     
-    # Таймеры и будильники
-    waiting_for_alarm_time = State()
-    waiting_for_alarm_message = State()
-    waiting_for_timer_minutes = State()
     waiting_for_reminder_hour = State()
     waiting_for_reminder_minute = State()
     
@@ -69,10 +65,4 @@ class HabitStates(StatesGroup):
     waiting_for_goal_type = State()
     waiting_for_goal_value = State()
 
-    waiting_for_sleep_minutes = State()  # Добавить
-
-    # Для будильника
-    waiting_for_alarm_hour = State()
-    waiting_for_alarm_minute = State()
-    waiting_for_alarm_time = State()
-    waiting_for_alarm_message = State()
+    waiting_for_sleep_minutes = State()

@@ -155,8 +155,8 @@ def get_random_actions(count: int = 3):
         count = len(ALL_ACTIONS)
     return random.sample(ALL_ACTIONS, count)
 
-@router.message(F.text == "🤔 Что делать")
-async def anti_procrastination(message: Message):
+@router.callback_query(lambda c: c.data == "menu_action")
+async def anti_procrastination(callback: CallbackQuery):
     # Получаем 3 случайных действия
     actions = get_random_actions(3)
     
@@ -181,13 +181,14 @@ async def anti_procrastination(message: Message):
     
     keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
     
-    await message.answer(
+    await callback.message.edit_text(
         "🤔 *Выбери одно действие и сделай его прямо сейчас!*\n\n"
         "Правило: нельзя отказаться — только выбрать и выполнить.\n"
         "После выполнения возвращайся к боту 👇",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data.startswith('do_action_'))
 async def action_selected(callback: CallbackQuery):

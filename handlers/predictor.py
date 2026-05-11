@@ -1,10 +1,10 @@
 from aiogram import Router, F
-from aiogram.types import Message
+from aiogram.types import Message, CallbackQuery
 from datetime import datetime, timedelta
 import random
 
 from database import get_action_stats, get_detailed_stats
-from keyboards import main_menu
+from keyboards import get_dynamic_main_menu
 
 router = Router()
 
@@ -113,9 +113,9 @@ def get_risk_level(probability: float):
         return "low_risk"
 
 
-@router.message(F.text == "🔮 Предсказание")
-async def predict(message: Message):
-    user_id = message.from_user.id
+@router.callback_query(lambda c: c.data == "menu_predict")
+async def predict(callback: CallbackQuery):
+    user_id = callback.from_user.id
 
     # Получаем статистику
     stats = await get_action_stats(user_id, days=7)
@@ -126,13 +126,15 @@ async def predict(message: Message):
 
     # Проверка наличия данных
     if sport_days == 0 and work_days == 0:
-        await message.answer(
+        menu = await get_dynamic_main_menu(user_id)
+        await callback.message.edit_text(
             "📊 У меня пока недостаточно данных для точного предсказания.\n\n"
             "Отмечай свои привычки (спорт, сон, работу) в течение нескольких дней, "
             "и я смогу давать точные прогнозы! 🔮\n\n"
             "Чем больше данных — тем точнее предсказания.",
-            reply_markup=main_menu,
+            reply_markup=menu,
         )
+        await callback.answer()
         return
 
     # Рассчитываем вероятность
@@ -156,8 +158,10 @@ async def predict(message: Message):
     motivation = message_template.format(intervention=intervention)
 
     # Отправляем сообщение
-    await message.answer(
+    menu = await get_dynamic_main_menu(user_id)
+    await callback.message.edit_text(
         analytics + prediction + motivation,
         parse_mode="Markdown",
-        reply_markup=main_menu,
+        reply_markup=menu,
     )
+    await callback.answer()

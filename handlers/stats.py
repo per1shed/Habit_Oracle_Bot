@@ -1,5 +1,5 @@
 from aiogram import Router, F
-from aiogram.types import Message, FSInputFile
+from aiogram.types import Message, FSInputFile, CallbackQuery
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from datetime import datetime, timedelta
@@ -9,13 +9,13 @@ import pandas as pd
 import pytz
 
 from database import get_detailed_stats, get_user_goals, get_user_custom_habits, get_custom_habit_actions
-from keyboards import main_menu
+from keyboards import get_dynamic_main_menu
 
 router = Router()
 
-@router.message(F.text == "📊 Статистика")
-async def show_stats(message: Message):
-    user_id = message.from_user.id
+@router.callback_query(lambda c: c.data == "menu_stats")
+async def show_stats(callback: CallbackQuery):
+    user_id = callback.from_user.id
     
     # Получаем данные
     df = await get_detailed_stats(user_id, days=30)
@@ -23,23 +23,28 @@ async def show_stats(message: Message):
     custom_habits = await get_user_custom_habits(user_id)
     
     if df.empty and not custom_habits:
-        await message.answer(
+        menu = await get_dynamic_main_menu(user_id)
+        await callback.message.edit_text(
             "📊 У вас пока нет данных для статистики.\n\n"
             "Начните отмечать спорт, сон и работу, а также добавьте свои привычки! 📈",
-            reply_markup=main_menu
+            reply_markup=menu
         )
+        await callback.answer()
         return
+    
+    await callback.message.edit_text("📊 *Загрузка статистики...*", parse_mode="Markdown")
+    await callback.answer()
     
     # Создаём текстовую статистику
     stats_text = await create_text_stats(df, goals, user_id, custom_habits)
-    await message.answer(stats_text, parse_mode="Markdown")
+    await callback.message.answer(stats_text, parse_mode="Markdown")
     
     # Создаём и отправляем график (только для основных привычек)
     chart = await create_stats_chart(df, goals, user_id)
     if chart:
         try:
             with open(chart, 'rb') as photo:
-                await message.answer_photo(
+                await callback.message.answer_photo(
                     photo=FSInputFile(chart),
                     caption="📈 Ваш прогресс за последние 30 дней"
                 )

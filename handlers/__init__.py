@@ -10,5 +10,4 @@ from . import custom_habits
 from . import notes
 from . import finance
 from . import reset
-from . import timer
 from . import body_stats

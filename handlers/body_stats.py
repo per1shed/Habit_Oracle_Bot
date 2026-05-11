@@ -8,12 +8,12 @@ import pandas as pd
 
 from database import add_action, get_detailed_stats, get_user_goals
 from states import HabitStates
-from keyboards import get_dynamic_main_menu, main_menu
+from keyboards import get_dynamic_main_menu
 
 router = Router()
 
-@router.message(F.text == "📏 Вес и рост")
-async def body_stats_menu(message: Message):
+@router.callback_query(lambda c: c.data == "menu_body_stats")
+async def body_stats_menu(callback: CallbackQuery):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📝 Добавить новые данные", callback_data="add_body_data")],
         [InlineKeyboardButton(text="📊 История веса", callback_data="weight_history")],
@@ -21,12 +21,13 @@ async def body_stats_menu(message: Message):
         [InlineKeyboardButton(text="📉 Статистика ИМТ", callback_data="bmi_stats")],
         [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_main")]
     ])
-    await message.answer(
+    await callback.message.edit_text(
         "📏 *Вес и рост*\n\n"
         "Выберите действие:",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data == "add_body_data")
 async def add_body_data_start(callback: CallbackQuery, state: FSMContext):
@@ -44,7 +45,8 @@ async def add_body_data_start(callback: CallbackQuery, state: FSMContext):
 async def track_weight(message: Message, state: FSMContext):
     if message.text == "/cancel":
         await state.clear()
-        await message.answer("❌ Отмена.", reply_markup=main_menu)
+        menu = await get_dynamic_main_menu(message.from_user.id)
+        await message.answer("❌ Отмена.", reply_markup=menu)
         return
     
     try:
@@ -68,7 +70,8 @@ async def track_weight(message: Message, state: FSMContext):
 async def track_height(message: Message, state: FSMContext):
     if message.text == "/cancel":
         await state.clear()
-        await message.answer("❌ Отмена.", reply_markup=main_menu)
+        menu = await get_dynamic_main_menu(message.from_user.id)
+        await message.answer("❌ Отмена.", reply_markup=menu)
         return
     
     try:
@@ -106,6 +109,7 @@ async def track_height(message: Message, state: FSMContext):
         await add_action(message.from_user.id, "body_stats", weight, metadata)
         await state.clear()
         
+        menu = await get_dynamic_main_menu(message.from_user.id)
         await message.answer(
             f"✅ *Данные сохранены!*\n\n"
             f"⚖️ Вес: {weight} кг\n"
@@ -113,7 +117,7 @@ async def track_height(message: Message, state: FSMContext):
             f"📊 ИМТ: {bmi:.1f} - {bmi_status}\n\n"
             f"💡 *Совет:* {advice}",
             parse_mode="Markdown",
-            reply_markup=main_menu
+            reply_markup=menu
         )
     except ValueError:
         await message.answer("❓ Введите корректный рост (например: 175):")
@@ -258,11 +262,4 @@ async def bmi_stats(callback: CallbackQuery):
         stats_text += "⚖️ Категория: Ожирение\n💡 Совет: Проконсультируйтесь с врачом"
     
     await callback.message.edit_text(stats_text, parse_mode="Markdown")
-    await callback.answer()
-
-@router.callback_query(lambda c: c.data == "back_to_main")
-async def back_to_main(callback: CallbackQuery):
-    main_menu = await get_dynamic_main_menu(callback.from_user.id)
-    await callback.message.edit_text("Главное меню:")
-    await callback.message.answer("Выберите действие:", reply_markup=main_menu)
     await callback.answer()

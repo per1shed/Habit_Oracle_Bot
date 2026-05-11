@@ -1,50 +1,31 @@
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 # ==================== ГЛАВНОЕ МЕНЮ ====================
-main_menu = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="🏋️ Спорт"), KeyboardButton(text="😴 Сон"), KeyboardButton(text="💼 Работа")],
-        [KeyboardButton(text="🔮 Предсказание"), KeyboardButton(text="🤔 Что делать"), KeyboardButton(text="🌍 Симулятор")],
-        [KeyboardButton(text="📊 Статистика"), KeyboardButton(text="📝 Заметки"), KeyboardButton(text="💰 Финансы")],
-        [KeyboardButton(text="⏰ Часы"), KeyboardButton(text="📏 Вес и рост"), KeyboardButton(text="⚙️ Настройки")],
-        [KeyboardButton(text="➕ Добавить привычку"), KeyboardButton(text="🗑️ Удалить привычку")],
-        [KeyboardButton(text="🗑️ Сбросить данные")]
-    ],
-    resize_keyboard=True
-)
-
-# ==================== МЕНЮ НАСТРОЕК ====================
-settings_menu = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="🎯 Установить цели")],
-        [KeyboardButton(text="⏰ Настройка напоминаний")],
-        [KeyboardButton(text="🔙 Назад в главное меню")]
-    ],
-    resize_keyboard=True
-)
+main_menu = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="🏋️ Спорт", callback_data="menu_sport"), InlineKeyboardButton(text="😴 Сон", callback_data="menu_sleep"), InlineKeyboardButton(text="💼 Работа", callback_data="menu_work")],
+    [InlineKeyboardButton(text="🔮 Предсказание", callback_data="menu_predict"), InlineKeyboardButton(text="🤔 Что делать", callback_data="menu_action"), InlineKeyboardButton(text="🌍 Симулятор", callback_data="menu_simulator")],
+    [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats"), InlineKeyboardButton(text="📝 Заметки", callback_data="menu_notes"), InlineKeyboardButton(text="💰 Финансы", callback_data="menu_finance")],
+    [InlineKeyboardButton(text="📏 Вес и рост", callback_data="menu_body_stats"), InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu_settings")],
+    [InlineKeyboardButton(text="➕ Добавить привычку", callback_data="menu_add_habit"), InlineKeyboardButton(text="🗑️ Удалить привычку", callback_data="menu_delete_habit")],
+    [InlineKeyboardButton(text="🗑️ Сбросить данные", callback_data="menu_reset")]
+])
 
 # ==================== МЕНЮ ЗАМЕТОК ====================
-notes_menu = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="➕ Новая заметка")],
-        [KeyboardButton(text="📋 Мои заметки")],
-        [KeyboardButton(text="📅 Календарь событий")],
-        [KeyboardButton(text="➕ Новое событие")],
-        [KeyboardButton(text="🔙 Назад в главное меню")]
-    ],
-    resize_keyboard=True
-)
+notes_menu = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="➕ Новая заметка", callback_data="notes_new")],
+    [InlineKeyboardButton(text="📋 Мои заметки", callback_data="notes_list")],
+    [InlineKeyboardButton(text="📅 Календарь событий", callback_data="notes_calendar")],
+    [InlineKeyboardButton(text="➕ Новое событие", callback_data="notes_new_event")],
+    [InlineKeyboardButton(text="🔙 Назад в главное меню", callback_data="back_to_main")]
+])
 
 # ==================== МЕНЮ ФИНАНСОВ ====================
-finance_menu = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="💰 Доход"), KeyboardButton(text="💸 Расход")],
-        [KeyboardButton(text="🎯 Бюджет"), KeyboardButton(text="📈 Отчет")],
-        [KeyboardButton(text="💱 Курс валют")],
-        [KeyboardButton(text="🔙 Назад в главное меню")]
-    ],
-    resize_keyboard=True
-)
+finance_menu = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="💰 Доход", callback_data="fin_income"), InlineKeyboardButton(text="💸 Расход", callback_data="fin_expense")],
+    [InlineKeyboardButton(text="🎯 Бюджет", callback_data="fin_budget"), InlineKeyboardButton(text="📈 Отчет", callback_data="fin_report")],
+    [InlineKeyboardButton(text="💱 Курс валют", callback_data="fin_currency")],
+    [InlineKeyboardButton(text="🔙 Назад в главное меню", callback_data="back_to_main")]
+])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ СНА ====================
 sleep_hours_keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -498,16 +479,16 @@ async def get_dynamic_main_menu(user_id: int):
     from database import get_user_custom_habits
     
     menu_keyboard = [
-        [KeyboardButton(text="🏋️ Спорт"), KeyboardButton(text="😴 Сон"), KeyboardButton(text="💼 Работа")],
-        [KeyboardButton(text="🔮 Предсказание"), KeyboardButton(text="🤔 Что делать"), KeyboardButton(text="🌍 Симулятор")],
-        [KeyboardButton(text="📊 Статистика"), KeyboardButton(text="📝 Заметки"), KeyboardButton(text="💰 Финансы")],
-        [KeyboardButton(text="⏰ Часы"), KeyboardButton(text="📏 Вес и рост"), KeyboardButton(text="⚙️ Настройки")],
-        [KeyboardButton(text="➕ Добавить привычку"), KeyboardButton(text="🗑️ Удалить привычку")],
-        [KeyboardButton(text="🗑️ Сбросить данные")]
+        [InlineKeyboardButton(text="🏋️ Спорт", callback_data="menu_sport"), InlineKeyboardButton(text="😴 Сон", callback_data="menu_sleep"), InlineKeyboardButton(text="💼 Работа", callback_data="menu_work")],
+        [InlineKeyboardButton(text="🔮 Предсказание", callback_data="menu_predict"), InlineKeyboardButton(text="🤔 Что делать", callback_data="menu_action"), InlineKeyboardButton(text="🌍 Симулятор", callback_data="menu_simulator")],
+        [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats"), InlineKeyboardButton(text="📝 Заметки", callback_data="menu_notes"), InlineKeyboardButton(text="💰 Финансы", callback_data="menu_finance")],
+        [InlineKeyboardButton(text="📏 Вес и рост", callback_data="menu_body_stats"), InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu_settings")],
+        [InlineKeyboardButton(text="➕ Добавить привычку", callback_data="menu_add_habit"), InlineKeyboardButton(text="🗑️ Удалить привычку", callback_data="menu_delete_habit")],
+        [InlineKeyboardButton(text="🗑️ Сбросить данные", callback_data="menu_reset")]
     ]
     
     habits = await get_user_custom_habits(user_id)
-    for _, name, h_type in habits:
-        menu_keyboard.append([KeyboardButton(text=f"{get_type_emoji(h_type)} {name}")])
+    for habit_id, name, h_type in habits:
+        menu_keyboard.append([InlineKeyboardButton(text=f"{get_type_emoji(h_type)} {name}", callback_data=f"track_{habit_id}")])
     
-    return ReplyKeyboardMarkup(keyboard=menu_keyboard, resize_keyboard=True)
+    return InlineKeyboardMarkup(inline_keyboard=menu_keyboard)

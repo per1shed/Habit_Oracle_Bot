@@ -123,73 +123,7 @@ async def init_db():
             )
         ''')
         
-        # ============ НОВАЯ ТАБЛИЦА ДЛЯ БУДИЛЬНИКОВ ============
-        await db.execute('''
-            CREATE TABLE IF NOT EXISTS alarms (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                alarm_time TEXT,
-                message TEXT,
-                hour INTEGER,
-                minute INTEGER,
-                is_active INTEGER DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(user_id) REFERENCES users(user_id)
-            )
-        ''')
-        
         await db.commit()
-
-# ==================== ФУНКЦИИ ДЛЯ РАБОТЫ С БУДИЛЬНИКАМИ ====================
-async def save_alarm(user_id: int, alarm_time: str, message: str, hour: int, minute: int):
-    """Сохраняет будильник в базу данных"""
-    async with aiosqlite.connect(DB_NAME) as db:
-        cursor = await db.execute(
-            "INSERT INTO alarms (user_id, alarm_time, message, hour, minute, is_active) VALUES (?, ?, ?, ?, ?, 1)",
-            (user_id, alarm_time, message, hour, minute)
-        )
-        await db.commit()
-        return cursor.lastrowid
-
-async def get_active_alarms(user_id: int):
-    """Получает все активные будильники пользователя"""
-    async with aiosqlite.connect(DB_NAME) as db:
-        cursor = await db.execute(
-            "SELECT id, alarm_time, message, hour, minute FROM alarms WHERE user_id = ? AND is_active = 1",
-            (user_id,)
-        )
-        return await cursor.fetchall()
-
-async def deactivate_alarm(alarm_id: int):
-    """Деактивирует будильник (после срабатывания или по запросу пользователя)"""
-    async with aiosqlite.connect(DB_NAME) as db:
-        await db.execute(
-            "UPDATE alarms SET is_active = 0 WHERE id = ?",
-            (alarm_id,)
-        )
-        await db.commit()
-
-async def delete_alarm(user_id: int, alarm_id: int):
-    """Удаляет будильник"""
-    async with aiosqlite.connect(DB_NAME) as db:
-        await db.execute(
-            "DELETE FROM alarms WHERE user_id = ? AND id = ?",
-            (user_id, alarm_id)
-        )
-        await db.commit()
-
-async def load_all_alarms():
-    """Загружает все активные будильники при старте бота"""
-    async with aiosqlite.connect(DB_NAME) as db:
-        cursor = await db.execute(
-            "SELECT id, user_id, alarm_time, message, hour, minute FROM alarms WHERE is_active = 1"
-        )
-        return await cursor.fetchall()
-
-# ==================== ОСТАЛЬНЫЕ СУЩЕСТВУЮЩИЕ ФУНКЦИИ ====================
-# ... (остальные функции database.py остаются без изменений)
-
-        
 
 async def register_user(user_id: int, username: str = None):
     async with aiosqlite.connect(DB_NAME) as db:
@@ -615,8 +549,6 @@ async def reset_user_data(user_id: int):
         await db.execute("DELETE FROM exchange_rates WHERE user_id = ?", (user_id,))
         # Удаляем бюджет
         await db.execute("DELETE FROM budget WHERE user_id = ?", (user_id,))
-        # Удаляем будильники
-        await db.execute("DELETE FROM alarms WHERE user_id = ?", (user_id,))
         # Сбрасываем цели в таблице users (но не удаляем пользователя)
         await db.execute(
             "UPDATE users SET goal_sport = 3, goal_sleep = 8.0, goal_work = 5 WHERE user_id = ?",

@@ -1,5 +1,5 @@
 from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 
 from database import add_action, add_custom_habit, get_user_custom_habits, delete_custom_habit
@@ -53,17 +53,17 @@ bool_choice_keyboard = InlineKeyboardMarkup(inline_keyboard=[
 ])
 
 # ==================== ДОБАВЛЕНИЕ ПРИВЫЧКИ ====================
-@router.message(F.text == "➕ Добавить привычку")
-async def add_habit_start(message: Message, state: FSMContext):
+@router.callback_query(lambda c: c.data == "menu_add_habit")
+async def add_habit_start(callback: CallbackQuery, state: FSMContext):
     await state.set_state(HabitStates.waiting_for_custom_habit_name)
-    await message.answer(
+    await callback.message.edit_text(
         "➕ *Добавление новой привычки*\n\n"
         "Введите название привычки:\n"
         "Например: «Программирование», «Чтение», «Медитация»\n\n"
         "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown",
-        reply_markup=None
+        parse_mode="Markdown"
     )
+    await callback.answer()
 
 @router.message(HabitStates.waiting_for_custom_habit_name)
 async def add_habit_name(message: Message, state: FSMContext):
@@ -321,33 +321,28 @@ async def custom_habit_value_manual(message: Message, state: FSMContext):
     )
 
 # ==================== ОТМЕТКА СУЩЕСТВУЮЩЕЙ ПРИВЫЧКИ ====================
-@router.message(lambda message: message.text and (
-    message.text.startswith("⏱️ ") or 
-    message.text.startswith("🔢 ") or 
-    message.text.startswith("✅ ") or 
-    message.text.startswith("⭐ ")
-))
-async def track_custom_habit(message: Message, state: FSMContext):
-    habits = await get_user_custom_habits(message.from_user.id)
-    
-    clean_text = message.text.split(" ", 1)[-1] if " " in message.text else message.text
+@router.callback_query(lambda c: c.data.startswith("track_"))
+async def track_custom_habit(callback: CallbackQuery, state: FSMContext):
+    habit_id = int(callback.data.split("_")[1])
+    habits = await get_user_custom_habits(callback.from_user.id)
     
     habit_name = None
     habit_type = None
-    for _, name, h_type in habits:
-        if name == clean_text:
+    for hid, name, h_type in habits:
+        if hid == habit_id:
             habit_name = name
             habit_type = h_type
             break
     
     if not habit_name:
+        await callback.answer("❌ Привычка не найдена")
         return
     
     await state.update_data(custom_habit_name=habit_name, custom_habit_type=habit_type)
     
     if habit_type == 'time':
         await state.set_state(HabitStates.waiting_for_custom_habit_hour)
-        await message.answer(
+        await callback.message.edit_text(
             f"📝 *Отмечаем привычку:* {habit_name}\n\n"
             f"⏱️ Выберите часы:",
             parse_mode="Markdown",
@@ -355,7 +350,7 @@ async def track_custom_habit(message: Message, state: FSMContext):
         )
     elif habit_type == 'rating':
         await state.set_state(HabitStates.waiting_for_custom_habit_rating)
-        await message.answer(
+        await callback.message.edit_text(
             f"📝 *Отмечаем привычку:* {habit_name}\n\n"
             f"⭐ Выберите оценку:",
             parse_mode="Markdown",
@@ -363,7 +358,7 @@ async def track_custom_habit(message: Message, state: FSMContext):
         )
     elif habit_type == 'bool':
         await state.set_state(HabitStates.waiting_for_custom_habit_notes)
-        await message.answer(
+        await callback.message.edit_text(
             f"📝 *Отмечаем привычку:* {habit_name}\n\n"
             f"✅ Выберите значение:",
             parse_mode="Markdown",
@@ -371,38 +366,42 @@ async def track_custom_habit(message: Message, state: FSMContext):
         )
     else:
         await state.set_state(HabitStates.waiting_for_custom_habit_notes)
-        await message.answer(
+        await callback.message.edit_text(
             f"📝 *Отмечаем привычку:* {habit_name}\n\n"
             f"🔢 Введите количество:\n\n"
             f"Или отправьте /cancel для отмены.",
             parse_mode="Markdown"
         )
+    await callback.answer()
 
 # ==================== УДАЛЕНИЕ ПРИВЫЧКИ ====================
-@router.message(F.text == "🗑️ Удалить привычку")
-async def delete_habit_start(message: Message):
-    habits = await get_user_custom_habits(message.from_user.id)
+@router.callback_query(lambda c: c.data == "menu_delete_habit")
+async def delete_habit_start(callback: CallbackQuery):
+    habits = await get_user_custom_habits(callback.from_user.id)
     
     if not habits:
-        main_menu = await get_dynamic_main_menu(message.from_user.id)
-        await message.answer(
+        main_menu = await get_dynamic_main_menu(callback.from_user.id)
+        await callback.message.edit_text(
             "❌ У вас пока нет добавленных привычек.\n\n"
             "Используйте «➕ Добавить привычку», чтобы создать первую!",
             reply_markup=main_menu
         )
+        await callback.answer()
         return
     
     buttons = []
     for hid, name, h_type in habits:
         buttons.append([InlineKeyboardButton(text=f"❌ {name}", callback_data=f"delete_habit_{hid}")])
+    buttons.append([InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_main")])
     
     keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
-    await message.answer(
+    await callback.message.edit_text(
         "🗑️ *Удаление привычки*\n\n"
         "Выберите привычку, которую хотите удалить:",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
+    await callback.answer()
 
 @router.callback_query(lambda c: c.data.startswith('delete_habit_'))
 async def delete_habit_confirm(callback: CallbackQuery):
