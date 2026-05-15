@@ -123,15 +123,41 @@ async def init_db():
             )
         ''')
         
+        # Таблица выполненных советов
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS completed_advice (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                category TEXT,
+                action_text TEXT,
+                completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES users(user_id)
+            )
+        ''')
+        
+        # Таблица достижений
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS achievements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                achievement_id TEXT,
+                unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES users(user_id),
+                UNIQUE(user_id, achievement_id)
+            )
+        ''')
+        
         await db.commit()
 
-async def register_user(user_id: int, username: str = None):
+async def register_user(user_id: int, username: str = None) -> bool:
+    """Регистрирует пользователя. Возвращает True, если это первый визит."""
     async with aiosqlite.connect(DB_NAME) as db:
-        await db.execute(
+        cursor = await db.execute(
             "INSERT OR IGNORE INTO users (user_id, username) VALUES (?, ?)",
             (user_id, username)
         )
         await db.commit()
+        return cursor.rowcount > 0
 
 async def add_action(user_id: int, action_type: str, value: float = 1.0, metadata: dict = None):
     async with aiosqlite.connect(DB_NAME) as db:
@@ -295,7 +321,9 @@ async def get_user_custom_habits(user_id: int):
     """Получает все активные привычки пользователя"""
     async with aiosqlite.connect(DB_NAME) as db:
         cursor = await db.execute(
-            "SELECT id, habit_name, habit_type FROM custom_habits WHERE user_id = ? AND is_active = 1",
+            """SELECT id, habit_name, habit_type FROM custom_habits
+               WHERE user_id = ? AND is_active = 1
+               ORDER BY created_at ASC, id ASC""",
             (user_id,)
         )
         return await cursor.fetchall()
@@ -549,6 +577,10 @@ async def reset_user_data(user_id: int):
         await db.execute("DELETE FROM exchange_rates WHERE user_id = ?", (user_id,))
         # Удаляем бюджет
         await db.execute("DELETE FROM budget WHERE user_id = ?", (user_id,))
+        # Удаляем выполненные советы
+        await db.execute("DELETE FROM completed_advice WHERE user_id = ?", (user_id,))
+        # Удаляем достижения
+        await db.execute("DELETE FROM achievements WHERE user_id = ?", (user_id,))
         # Сбрасываем цели в таблице users (но не удаляем пользователя)
         await db.execute(
             "UPDATE users SET goal_sport = 3, goal_sleep = 8.0, goal_work = 5 WHERE user_id = ?",
@@ -577,5 +609,147 @@ async def is_user_registered(user_id: int) -> bool:
         )
         count = await cursor.fetchone()
         return count[0] > 0
-    
+
+
+# ==================== СТРИКИ ====================
+async def get_user_streaks(user_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        result = {}
+        for action_type in ['sport', 'sleep', 'work']:
+            cursor = await db.execute(
+                "SELECT DISTINCT DATE(timestamp) as d FROM actions WHERE user_id = ? AND action_type = ? ORDER BY d DESC",
+                (user_id, action_type)
+            )
+            dates_set = set(row[0] for row in await cursor.fetchall())
+
+            streak = 0
+            check = date.today()
+            while check.isoformat() in dates_set:
+                streak += 1
+                check -= timedelta(days=1)
+
+            if streak == 0:
+                check = date.today() - timedelta(days=1)
+                while check.isoformat() in dates_set:
+                    streak += 1
+                    check -= timedelta(days=1)
+
+            result[action_type] = streak
+
+        cursor = await db.execute(
+            "SELECT DISTINCT DATE(timestamp) as d FROM actions WHERE user_id = ? ORDER BY d DESC",
+            (user_id,)
+        )
+        all_dates_set = set(row[0] for row in await cursor.fetchall())
+
+        streak = 0
+        check = date.today()
+        while check.isoformat() in all_dates_set:
+            streak += 1
+            check -= timedelta(days=1)
+
+        if streak == 0:
+            check = date.today() - timedelta(days=1)
+            while check.isoformat() in all_dates_set:
+                streak += 1
+                check -= timedelta(days=1)
+
+        result['overall'] = streak
+        return result
+
+
+# ==================== ДОСТИЖЕНИЯ ====================
+ACHIEVEMENTS = {
+    'first_step':  {'emoji': '🌱', 'name': 'Первый шаг',      'desc': 'Записать первое действие'},
+    'sport_week':  {'emoji': '💪', 'name': 'Спортсмен',        'desc': '7 дней спорта подряд'},
+    'sleep_week':  {'emoji': '😴', 'name': 'Здоровый сон',     'desc': '7 дней сна ≥ 7ч'},
+    'work_week':   {'emoji': '💼', 'name': 'Трудяга',          'desc': '5 рабочих дней подряд'},
+    'streak_14':   {'emoji': '🔥', 'name': 'Стабильность',     'desc': '14 дней подряд'},
+    'streak_30':   {'emoji': '⭐', 'name': 'Месяц привычек',   'desc': '30 дней подряд'},
+    'total_100':   {'emoji': '📈', 'name': 'Сотня записей',    'desc': '100 записей в боте'},
+}
+
+async def get_user_achievements(user_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        cursor = await db.execute(
+            "SELECT achievement_id, unlocked_at FROM achievements WHERE user_id = ? ORDER BY unlocked_at",
+            (user_id,)
+        )
+        return await cursor.fetchall()
+
+async def unlock_achievement(user_id: int, achievement_id: str):
+    async with aiosqlite.connect(DB_NAME) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO achievements (user_id, achievement_id) VALUES (?, ?)",
+            (user_id, achievement_id)
+        )
+        await db.commit()
+
+async def get_total_actions_count(user_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        cursor = await db.execute(
+            "SELECT COUNT(*) FROM actions WHERE user_id = ?", (user_id,)
+        )
+        row = await cursor.fetchone()
+        return row[0] if row else 0
+
+async def get_user_first_seen(user_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        cursor = await db.execute(
+            "SELECT first_seen FROM users WHERE user_id = ?", (user_id,)
+        )
+        row = await cursor.fetchone()
+        return row[0] if row else None
+
+async def check_achievements(user_id: int):
+    """Проверяет и разблокирует новые достижения. Возвращает список новых."""
+    existing = await get_user_achievements(user_id)
+    existing_ids = set(a[0] for a in existing)
+    new_achievements = []
+
+    if 'first_step' not in existing_ids:
+        total = await get_total_actions_count(user_id)
+        if total >= 1:
+            await unlock_achievement(user_id, 'first_step')
+            new_achievements.append('first_step')
+
+    streaks = await get_user_streaks(user_id)
+
+    if 'sport_week' not in existing_ids and streaks.get('sport', 0) >= 7:
+        await unlock_achievement(user_id, 'sport_week')
+        new_achievements.append('sport_week')
+
+    if 'work_week' not in existing_ids and streaks.get('work', 0) >= 5:
+        await unlock_achievement(user_id, 'work_week')
+        new_achievements.append('work_week')
+
+    if 'streak_14' not in existing_ids and streaks.get('overall', 0) >= 14:
+        await unlock_achievement(user_id, 'streak_14')
+        new_achievements.append('streak_14')
+
+    if 'streak_30' not in existing_ids and streaks.get('overall', 0) >= 30:
+        await unlock_achievement(user_id, 'streak_30')
+        new_achievements.append('streak_30')
+
+    if 'sleep_week' not in existing_ids:
+        async with aiosqlite.connect(DB_NAME) as db:
+            cursor = await db.execute(
+                '''SELECT COUNT(DISTINCT DATE(timestamp))
+                   FROM actions
+                   WHERE user_id = ? AND action_type = 'sleep' AND value >= 7
+                   AND timestamp >= datetime('now', '-7 days')''',
+                (user_id,)
+            )
+            row = await cursor.fetchone()
+            if row and row[0] >= 7:
+                await unlock_achievement(user_id, 'sleep_week')
+                new_achievements.append('sleep_week')
+
+    if 'total_100' not in existing_ids:
+        total = await get_total_actions_count(user_id)
+        if total >= 100:
+            await unlock_achievement(user_id, 'total_100')
+            new_achievements.append('total_100')
+
+    return new_achievements
 

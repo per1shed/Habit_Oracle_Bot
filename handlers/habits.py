@@ -4,10 +4,15 @@ from aiogram.fsm.context import FSMContext
 from datetime import datetime
 import re
 
+notes_skip_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="⏭️ Пропустить", callback_data="skip_notes")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+])
+
 from database import add_action
 from states import HabitStates
 from keyboards import (
-    get_dynamic_main_menu, sleep_quality_keyboard, sleep_hours_keyboard, sleep_minutes_keyboard,
+    get_dynamic_main_menu, MAIN_MENU_TEXT, sleep_quality_keyboard, sleep_hours_keyboard, sleep_minutes_keyboard,
     sport_type_keyboard, sport_intensity_keyboard, sport_feeling_keyboard,
     create_duration_keyboard, sport_confirm_keyboard,
     work_quality_keyboard, create_hours_keyboard, create_minutes_keyboard, confirm_time_keyboard
@@ -17,35 +22,6 @@ from keyboards import (
 router = Router()
 
 # ==================== СОН ====================
-
-# Клавиатура для выбора часов сна
-sleep_hours_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="4", callback_data="sleep_hours_4"), InlineKeyboardButton(text="5", callback_data="sleep_hours_5"), InlineKeyboardButton(text="6", callback_data="sleep_hours_6")],
-    [InlineKeyboardButton(text="7", callback_data="sleep_hours_7"), InlineKeyboardButton(text="8", callback_data="sleep_hours_8"), InlineKeyboardButton(text="9", callback_data="sleep_hours_9")],
-    [InlineKeyboardButton(text="10", callback_data="sleep_hours_10"), InlineKeyboardButton(text="11", callback_data="sleep_hours_11"), InlineKeyboardButton(text="12", callback_data="sleep_hours_12")],
-    [InlineKeyboardButton(text="✏️ Своё значение", callback_data="sleep_hours_custom")]
-])
-
-# Клавиатура для выбора минут сна
-sleep_minutes_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="00", callback_data="sleep_minutes_0"), InlineKeyboardButton(text="15", callback_data="sleep_minutes_15")],
-    [InlineKeyboardButton(text="30", callback_data="sleep_minutes_30"), InlineKeyboardButton(text="45", callback_data="sleep_minutes_45")]
-])
-
-# Клавиатура для оценки качества сна
-sleep_quality_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="😴 Отличный", callback_data="sleep_quality_excellent"),
-        InlineKeyboardButton(text="😊 Хороший", callback_data="sleep_quality_good")
-    ],
-    [
-        InlineKeyboardButton(text="😐 Нормальный", callback_data="sleep_quality_normal"),
-        InlineKeyboardButton(text="😞 Плохой", callback_data="sleep_quality_bad")
-    ],
-    [
-        InlineKeyboardButton(text="😫 Ужасный", callback_data="sleep_quality_terrible")
-    ]
-])
 
 @router.callback_query(lambda c: c.data == "menu_sleep")
 async def mark_sleep_start(callback: CallbackQuery, state: FSMContext):
@@ -65,9 +41,11 @@ async def sleep_hours_selected(callback: CallbackQuery, state: FSMContext):
     if hours_value == 'custom':
         await callback.message.edit_text(
             "😴 *Отмечаем сон*\n\n"
-            "Введите количество часов (например: 7.5):\n\n"
-            "Или отправьте /cancel для отмены.",
-            parse_mode="Markdown"
+            "Введите количество часов (например: 7.5):",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+            ])
         )
         await callback.answer()
         return
@@ -94,9 +72,6 @@ async def sleep_minutes_selected(callback: CallbackQuery, state: FSMContext):
     await state.update_data(sleep_hours=total_hours)
     await state.set_state(HabitStates.waiting_for_sleep_quality)
     
-    # Импортируем клавиатуру качества сна (убедитесь, что она определена)
-    from keyboards import sleep_quality_keyboard
-    
     await callback.message.edit_text(
         f"😴 *Сон:* {total_hours:.1f} часов\n\n"
         f"Оцените качество сна:",
@@ -110,19 +85,22 @@ async def sleep_custom_hours(message: Message, state: FSMContext):
     if message.text == "/cancel":
         await state.clear()
         menu = await get_dynamic_main_menu(message.from_user.id)
-        await message.answer("❌ Отмена.", reply_markup=menu)
+        await message.answer("❌ Действие отменено.", reply_markup=menu)
         return
     
     try:
         hours = float(message.text.replace(',', '.'))
         if hours < 0 or hours > 24:
-            await message.answer("❓ Введите корректное количество часов (0-24):")
+            await message.answer(
+                "❓ Введите корректное количество часов (0-24):",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+                ])
+            )
             return
         
         await state.update_data(sleep_hours=hours)
         await state.set_state(HabitStates.waiting_for_sleep_quality)
-        
-        from keyboards import sleep_quality_keyboard
         
         await message.answer(
             f"😴 *Сон:* {hours} часов\n\n"
@@ -131,7 +109,12 @@ async def sleep_custom_hours(message: Message, state: FSMContext):
             reply_markup=sleep_quality_keyboard
         )
     except ValueError:
-        await message.answer("❓ Введите число (например: 7.5):")
+        await message.answer(
+            "❓ Введите число (например: 7.5):",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+            ])
+        )
 
 @router.callback_query(lambda c: c.data.startswith('sleep_quality_'))
 async def sleep_quality_selected(callback: CallbackQuery, state: FSMContext):
@@ -178,7 +161,7 @@ async def sleep_quality_selected(callback: CallbackQuery, state: FSMContext):
     
     await state.clear()
     menu = await get_dynamic_main_menu(callback.from_user.id)
-    await callback.message.answer("📋 *Главное меню:*", parse_mode="Markdown", reply_markup=menu)
+    await callback.message.answer(MAIN_MENU_TEXT, parse_mode="Markdown", reply_markup=menu)
     await callback.answer()
 
 # ==================== РАБОТА ====================
@@ -258,12 +241,14 @@ async def work_end_minute_selected(callback: CallbackQuery, state: FSMContext):
     duration = (end - start).seconds / 3600
     
     if duration < 0:
-        await callback.message.edit_text(
-            "⚠️ *Ошибка:* Время окончания не может быть раньше времени начала!\n\n"
-            "Пожалуйста, начните заново.",
-            parse_mode="Markdown"
-        )
         await state.clear()
+        menu = await get_dynamic_main_menu(callback.from_user.id)
+        await callback.message.edit_text(
+            "⚠️ *Ошибка:* Время окончания раньше начала.\n\n"
+            "Попробуйте отметить рабочий день заново.",
+            parse_mode="Markdown",
+            reply_markup=menu
+        )
         await callback.answer()
         return
     
@@ -331,13 +316,44 @@ async def work_quality_selected(callback: CallbackQuery, state: FSMContext):
         f"🕐 {data['work_start']} - {data['work_end']}\n"
         f"⏱️ {data['work_duration']} часов\n"
         f"⭐ Продуктивность: {quality}\n\n"
-        f"✍️ Хотите добавить заметки? (нажмите /skip чтобы пропустить)",
-        parse_mode="Markdown"
+        f"✍️ Хотите добавить заметки? Введите текст или нажмите кнопку:",
+        parse_mode="Markdown",
+        reply_markup=notes_skip_keyboard
     )
+    await callback.answer()
+
+@router.callback_query(lambda c: c.data == "skip_notes")
+async def skip_notes_callback(callback: CallbackQuery, state: FSMContext):
+    current_state = await state.get_state()
+    data = await state.get_data()
+    user_id = callback.from_user.id
+    if current_state == HabitStates.waiting_for_work_notes.state:
+        metadata = {
+            'start': data.get('work_start'), 'end': data.get('work_end'),
+            'duration': data.get('work_duration'), 'quality': data.get('work_quality'), 'notes': None
+        }
+        await add_action(user_id, "work", data.get('work_duration'), metadata)
+        await state.clear()
+        menu = await get_dynamic_main_menu(user_id)
+        await callback.message.edit_text("✅ *Рабочий день сохранен!*", parse_mode="Markdown", reply_markup=menu)
+    elif current_state == HabitStates.waiting_for_sport_notes.state:
+        metadata = {
+            'type': data.get('sport_type'), 'intensity': data.get('sport_intensity'),
+            'duration': data.get('sport_duration'), 'feeling': data.get('sport_feeling'), 'notes': None
+        }
+        await add_action(user_id, "sport", data.get('sport_duration'), metadata)
+        await state.clear()
+        menu = await get_dynamic_main_menu(user_id)
+        await callback.message.edit_text("✅ *Тренировка сохранена!* 💪", parse_mode="Markdown", reply_markup=menu)
     await callback.answer()
 
 @router.message(HabitStates.waiting_for_work_notes)
 async def work_notes_input(message: Message, state: FSMContext):
+    if message.text == "/cancel":
+        await state.clear()
+        menu = await get_dynamic_main_menu(message.from_user.id)
+        await message.answer("❌ Действие отменено.", reply_markup=menu)
+        return
     if message.text == "/skip":
         notes = None
     else:
@@ -458,12 +474,15 @@ async def sport_duration_selected(callback: CallbackQuery, state: FSMContext):
     if duration_key == 'custom':
         await state.set_state(HabitStates.waiting_for_sport_custom_duration)
         data = await state.get_data()
+        cancel_kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+        ])
         await callback.message.edit_text(
             f"🏋️ *Тип:* {data.get('sport_type')}\n"
             f"💪 *Интенсивность:* {data.get('sport_intensity')}\n\n"
             f"✏️ Введите свою длительность в минутах:",
             parse_mode="Markdown",
-            reply_markup=None
+            reply_markup=cancel_kb
         )
         await callback.answer()
         return
@@ -486,11 +505,21 @@ async def sport_duration_selected(callback: CallbackQuery, state: FSMContext):
 
 @router.message(HabitStates.waiting_for_sport_custom_duration)
 async def sport_custom_duration(message: Message, state: FSMContext):
+    if message.text == "/cancel":
+        await state.clear()
+        menu = await get_dynamic_main_menu(message.from_user.id)
+        await message.answer("❌ Действие отменено.", reply_markup=menu)
+        return
     try:
         duration = int(message.text)
         
         if duration < 1 or duration > 480:
-            await message.answer("❓ Пожалуйста, введите корректное время (1-480 минут):")
+            await message.answer(
+                "❓ Пожалуйста, введите корректное время (1-480 минут):",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+                ])
+            )
             return
         
         await state.update_data(sport_duration=duration)
@@ -508,7 +537,12 @@ async def sport_custom_duration(message: Message, state: FSMContext):
         )
         
     except ValueError:
-        await message.answer("❓ Пожалуйста, введите число (количество минут):")
+        await message.answer(
+            "❓ Пожалуйста, введите число (количество минут):",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
+            ])
+        )
 
 @router.callback_query(lambda c: c.data.startswith('sport_feeling_'))
 async def sport_feeling_selected(callback: CallbackQuery, state: FSMContext):
@@ -552,8 +586,9 @@ async def sport_confirm(callback: CallbackQuery, state: FSMContext):
         f"💪 Интенсивность: {data.get('sport_intensity')}\n"
         f"⏱️ Длительность: {data.get('sport_duration')} мин\n"
         f"😊 Самочувствие: {data.get('sport_feeling')}\n\n"
-        f"✍️ Хотите добавить заметки? (нажмите /skip чтобы пропустить)",
-        parse_mode="Markdown"
+        f"✍️ Хотите добавить заметки? Введите текст или нажмите кнопку:",
+        parse_mode="Markdown",
+        reply_markup=notes_skip_keyboard
     )
     await callback.answer()
 
@@ -570,6 +605,11 @@ async def sport_change(callback: CallbackQuery, state: FSMContext):
 
 @router.message(HabitStates.waiting_for_sport_notes)
 async def sport_notes_input(message: Message, state: FSMContext):
+    if message.text == "/cancel":
+        await state.clear()
+        menu = await get_dynamic_main_menu(message.from_user.id)
+        await message.answer("❌ Действие отменено.", reply_markup=menu)
+        return
     if message.text == "/skip":
         notes = None
     else:

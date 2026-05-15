@@ -19,6 +19,7 @@ def create_days_keyboard(prefix: str):
             row = []
     if row:
         buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="❌ Отмена", callback_data="menu_settings")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 # Клавиатура для выбора часов сна (0-24)
@@ -32,10 +33,12 @@ def create_sleep_hours_keyboard():
             row = []
     if row:
         buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="❌ Отмена", callback_data="menu_settings")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 @router.callback_query(lambda c: c.data == "menu_settings")
-async def show_settings(callback: CallbackQuery):
+async def show_settings(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
     goals = await get_user_goals(callback.from_user.id)
     reminder = await get_reminder_settings(callback.from_user.id)
     
@@ -43,11 +46,11 @@ async def show_settings(callback: CallbackQuery):
     reminder_time = reminder['time'] if reminder and reminder['enabled'] else "Не установлено"
     
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🏋️ Изменить цель (спорт)", callback_data="edit_goal_sport")],
-        [InlineKeyboardButton(text="😴 Изменить цель (сон)", callback_data="edit_goal_sleep")],
-        [InlineKeyboardButton(text="💼 Изменить цель (работа)", callback_data="edit_goal_work")],
-        [InlineKeyboardButton(text="⏰ Настроить напоминания", callback_data="edit_reminder")],
-        [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_main")]
+        [InlineKeyboardButton(text="🏋️ Цель: спорт", callback_data="edit_goal_sport")],
+        [InlineKeyboardButton(text="😴 Цель: сон", callback_data="edit_goal_sleep")],
+        [InlineKeyboardButton(text="💼 Цель: работа", callback_data="edit_goal_work")],
+        [InlineKeyboardButton(text="⏰ Напоминания", callback_data="edit_reminder")],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_management")]
     ])
     
     await callback.message.edit_text(
@@ -94,34 +97,30 @@ async def set_sport_goal(callback: CallbackQuery, state: FSMContext):
     value = int(callback.data.split('_')[2])
     await update_user_goals(callback.from_user.id, 'goal_sport', value)
     await state.clear()
-    await callback.message.edit_text(f"✅ *Цель по спорту установлена: {value} дней в неделю*", parse_mode="Markdown")
-    await show_settings(callback.message)
-    await callback.answer()
+    await callback.answer("✅ Цель по спорту установлена!")
+    await show_settings(callback, state)
 
 @router.callback_query(lambda c: c.data.startswith('goal_work_'))
 async def set_work_goal(callback: CallbackQuery, state: FSMContext):
     value = int(callback.data.split('_')[2])
     await update_user_goals(callback.from_user.id, 'goal_work', value)
     await state.clear()
-    await callback.message.edit_text(f"✅ *Цель по работе установлена: {value} дней в неделю*", parse_mode="Markdown")
-    await show_settings(callback.message)
-    await callback.answer()
+    await callback.answer("✅ Цель по работе установлена!")
+    await show_settings(callback, state)
 
 @router.callback_query(lambda c: c.data.startswith('sleep_hour_'))
 async def set_sleep_goal(callback: CallbackQuery, state: FSMContext):
     value = float(callback.data.split('_')[2])
     await update_user_goals(callback.from_user.id, 'goal_sleep', value)
     await state.clear()
-    await callback.message.edit_text(f"✅ *Цель по сну установлена: {value} часов*", parse_mode="Markdown")
-    await show_settings(callback.message)
-    await callback.answer()
+    await callback.answer("✅ Цель по сну установлена!")
+    await show_settings(callback, state)
 
 
 @router.callback_query(lambda c: c.data == "edit_reminder")
 async def edit_reminder(callback: CallbackQuery, state: FSMContext):
     await state.set_state(HabitStates.waiting_for_reminder_hour)
     
-    # Создаём клавиатуру с часами
     hours = []
     row = []
     for hour in range(0, 24):
@@ -131,12 +130,15 @@ async def edit_reminder(callback: CallbackQuery, state: FSMContext):
             row = []
     if row:
         hours.append(row)
-    
+    hours.append([InlineKeyboardButton(text="❌ Отмена", callback_data="menu_settings")])
     keyboard = InlineKeyboardMarkup(inline_keyboard=hours)
     
     await callback.message.edit_text(
         "⏰ *Настройка напоминаний*\n\n"
-        "Выберите час для ежедневного напоминания:",
+        "В это время бот пришлёт вам сообщение, чтобы напомнить "
+        "отметить привычки — спорт, сон, работу и свои записи. "
+        "Так проще не забывать вести трекер каждый день.\n\n"
+        "Выберите час:",
         parse_mode="Markdown",
         reply_markup=keyboard
     )
@@ -152,7 +154,8 @@ async def set_reminder_hour(callback: CallbackQuery, state: FSMContext):
         [InlineKeyboardButton(text="00", callback_data="rem_set_minute_0")],
         [InlineKeyboardButton(text="15", callback_data="rem_set_minute_15")],
         [InlineKeyboardButton(text="30", callback_data="rem_set_minute_30")],
-        [InlineKeyboardButton(text="45", callback_data="rem_set_minute_45")]
+        [InlineKeyboardButton(text="45", callback_data="rem_set_minute_45")],
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="menu_settings")]
     ])
     
     await callback.message.edit_text(
@@ -181,11 +184,11 @@ async def set_reminder_minute(callback: CallbackQuery, state: FSMContext):
     reminder_time = reminder['time'] if reminder and reminder['enabled'] else "Не установлено"
     
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🏋️ Изменить цель (спорт)", callback_data="edit_goal_sport")],
-        [InlineKeyboardButton(text="😴 Изменить цель (сон)", callback_data="edit_goal_sleep")],
-        [InlineKeyboardButton(text="💼 Изменить цель (работа)", callback_data="edit_goal_work")],
-        [InlineKeyboardButton(text="⏰ Настроить напоминания", callback_data="edit_reminder")],
-        [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_main")]
+        [InlineKeyboardButton(text="🏋️ Цель: спорт", callback_data="edit_goal_sport")],
+        [InlineKeyboardButton(text="😴 Цель: сон", callback_data="edit_goal_sleep")],
+        [InlineKeyboardButton(text="💼 Цель: работа", callback_data="edit_goal_work")],
+        [InlineKeyboardButton(text="⏰ Напоминания", callback_data="edit_reminder")],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_management")]
     ])
     
     await callback.message.edit_text(

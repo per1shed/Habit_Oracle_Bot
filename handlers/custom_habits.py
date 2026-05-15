@@ -3,23 +3,41 @@ from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKe
 from aiogram.fsm.context import FSMContext
 
 from database import add_action, add_custom_habit, get_user_custom_habits, delete_custom_habit
-from keyboards import get_dynamic_main_menu, get_type_emoji, get_type_text, format_value
+from keyboards import (
+    get_dynamic_main_menu, management_menu, MANAGEMENT_TEXT,
+    get_type_emoji, get_type_text, format_value, MAIN_MENU_TEXT,
+)
 from states import HabitStates
 
 router = Router()
+
+
+async def _open_management(callback: CallbackQuery):
+    await callback.message.edit_text(
+        MANAGEMENT_TEXT, parse_mode="Markdown", reply_markup=management_menu
+    )
+
+
+async def _open_main_menu(callback: CallbackQuery):
+    main_menu = await get_dynamic_main_menu(callback.from_user.id)
+    await callback.message.edit_text(
+        MAIN_MENU_TEXT, parse_mode="Markdown", reply_markup=main_menu
+    )
+
 
 # ==================== КЛАВИАТУРЫ ====================
 
 # Клавиатура для выбора типа привычки
 habit_type_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [
-        InlineKeyboardButton(text="⏱️ Время (часы)", callback_data="habit_type_time"),
-        InlineKeyboardButton(text="🔢 Количество (разы)", callback_data="habit_type_count")
+        InlineKeyboardButton(text="⏱️ Время", callback_data="habit_type_time"),
+        InlineKeyboardButton(text="🔢 Кол-во", callback_data="habit_type_count")
     ],
     [
         InlineKeyboardButton(text="✅ Да/Нет", callback_data="habit_type_bool"),
-        InlineKeyboardButton(text="⭐ Оценка (1-10)", callback_data="habit_type_rating")
-    ]
+        InlineKeyboardButton(text="⭐ Оценка", callback_data="habit_type_rating")
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
 ])
 
 # Клавиатура для выбора часов
@@ -32,36 +50,45 @@ time_hours_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="15", callback_data="time_hour_15"), InlineKeyboardButton(text="16", callback_data="time_hour_16"), InlineKeyboardButton(text="17", callback_data="time_hour_17")],
     [InlineKeyboardButton(text="18", callback_data="time_hour_18"), InlineKeyboardButton(text="19", callback_data="time_hour_19"), InlineKeyboardButton(text="20", callback_data="time_hour_20")],
     [InlineKeyboardButton(text="21", callback_data="time_hour_21"), InlineKeyboardButton(text="22", callback_data="time_hour_22"), InlineKeyboardButton(text="23", callback_data="time_hour_23")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")],
 ])
 
 # Клавиатура для выбора минут
 time_minutes_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="00", callback_data="time_minute_0"), InlineKeyboardButton(text="15", callback_data="time_minute_15")],
-    [InlineKeyboardButton(text="30", callback_data="time_minute_30"), InlineKeyboardButton(text="45", callback_data="time_minute_45")]
+    [InlineKeyboardButton(text="30", callback_data="time_minute_30"), InlineKeyboardButton(text="45", callback_data="time_minute_45")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
 ])
 
 # Клавиатура для оценки (1-10)
 rating_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="1", callback_data="rating_1"), InlineKeyboardButton(text="2", callback_data="rating_2"), InlineKeyboardButton(text="3", callback_data="rating_3"), InlineKeyboardButton(text="4", callback_data="rating_4"), InlineKeyboardButton(text="5", callback_data="rating_5")],
-    [InlineKeyboardButton(text="6", callback_data="rating_6"), InlineKeyboardButton(text="7", callback_data="rating_7"), InlineKeyboardButton(text="8", callback_data="rating_8"), InlineKeyboardButton(text="9", callback_data="rating_9"), InlineKeyboardButton(text="10", callback_data="rating_10")]
+    [InlineKeyboardButton(text="6", callback_data="rating_6"), InlineKeyboardButton(text="7", callback_data="rating_7"), InlineKeyboardButton(text="8", callback_data="rating_8"), InlineKeyboardButton(text="9", callback_data="rating_9"), InlineKeyboardButton(text="10", callback_data="rating_10")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
 ])
 
 # Клавиатура для Да/Нет
 bool_choice_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="✅ Да", callback_data="custom_bool_yes")],
-    [InlineKeyboardButton(text="❌ Нет", callback_data="custom_bool_no")]
+    [InlineKeyboardButton(text="❌ Нет", callback_data="custom_bool_no")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
 ])
 
 # ==================== ДОБАВЛЕНИЕ ПРИВЫЧКИ ====================
 @router.callback_query(lambda c: c.data == "menu_add_habit")
 async def add_habit_start(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(custom_habit_flow="add")
     await state.set_state(HabitStates.waiting_for_custom_habit_name)
     await callback.message.edit_text(
         "➕ *Добавление новой привычки*\n\n"
+        "После создания в главном меню появится кнопка с этой привычкой — "
+        "отмечайте её там каждый день.\n\n"
         "Введите название привычки:\n"
-        "Например: «Программирование», «Чтение», «Медитация»\n\n"
-        "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown"
+        "Например: «Программирование», «Чтение», «Медитация»",
+        parse_mode="Markdown",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+        ])
     )
     await callback.answer()
 
@@ -69,18 +96,31 @@ async def add_habit_start(callback: CallbackQuery, state: FSMContext):
 async def add_habit_name(message: Message, state: FSMContext):
     if message.text == "/cancel":
         await state.clear()
-        main_menu = await get_dynamic_main_menu(message.from_user.id)
-        await message.answer("❌ Добавление привычки отменено.", reply_markup=main_menu)
+        await message.answer(
+            "❌ Действие отменено.",
+            parse_mode="Markdown",
+            reply_markup=management_menu,
+        )
         return
     
     if not message.text:
-        await message.answer("❓ Пожалуйста, введите название текстом:")
+        await message.answer(
+            "❓ Пожалуйста, введите название текстом:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+            ])
+        )
         return
     
     habit_name = message.text.strip()
     
     if not habit_name:
-        await message.answer("❓ Название привычки не может быть пустым.")
+        await message.answer(
+            "❓ Название привычки не может быть пустым.",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+            ])
+        )
         return
     
     # Проверяем, не существует ли уже такая привычка
@@ -89,7 +129,10 @@ async def add_habit_name(message: Message, state: FSMContext):
         if name.lower() == habit_name.lower():
             await message.answer(
                 f"⚠️ Привычка «{habit_name}» уже существует!\n\n"
-                f"Введите другое название или отправьте /cancel:"
+                f"Введите другое название:",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+                ])
             )
             return
     
@@ -155,9 +198,11 @@ async def add_habit_type(callback: CallbackQuery, state: FSMContext):
         await callback.message.edit_text(
             f"📝 *Привычка:* {habit_name}\n"
             f"📊 *Тип отслеживания:* {habit_type}\n\n"
-            f"✏️ Введите значение:\n{hints.get(habit_type_key, '')}\n\n"
-            f"Или отправьте /cancel для отмены.",
-            parse_mode="Markdown"
+            f"✏️ Введите значение:\n{hints.get(habit_type_key, '')}",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+            ])
         )
     await callback.answer()
 
@@ -204,9 +249,9 @@ async def time_minute_selected(callback: CallbackQuery, state: FSMContext):
         f"✅ *Привычка «{habit_name}» добавлена!*\n\n"
         f"📊 Тип: {get_type_text(habit_type)}\n"
         f"📝 Первое значение: {hour} ч {minute} мин",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
+        reply_markup=main_menu
     )
-    await callback.message.answer("Главное меню:", reply_markup=main_menu)
     await callback.answer()
 
 # ==================== ОЦЕНКА (1-10) ====================
@@ -235,9 +280,9 @@ async def rating_selected(callback: CallbackQuery, state: FSMContext):
         f"✅ *Привычка «{habit_name}» добавлена!*\n\n"
         f"📊 Тип: {get_type_text(habit_type)}\n"
         f"📝 Первое значение: {rating}/10",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
+        reply_markup=main_menu
     )
-    await callback.message.answer("Главное меню:", reply_markup=main_menu)
     await callback.answer()
 
 # ==================== ДА/НЕТ ====================
@@ -266,22 +311,35 @@ async def custom_bool_selected(callback: CallbackQuery, state: FSMContext):
         f"✅ *Привычка «{habit_name}» добавлена!*\n\n"
         f"📊 Тип: {get_type_text(habit_type)}\n"
         f"📝 Первое значение: {'Да' if value else 'Нет'}",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
+        reply_markup=main_menu
     )
-    await callback.message.answer("Главное меню:", reply_markup=main_menu)
     await callback.answer()
 
 # ==================== КОЛИЧЕСТВО (РУЧНОЙ ВВОД) ====================
 @router.message(HabitStates.waiting_for_custom_habit_value)
 async def custom_habit_value_manual(message: Message, state: FSMContext):
     if message.text == "/cancel":
+        data = await state.get_data()
         await state.clear()
-        main_menu = await get_dynamic_main_menu(message.from_user.id)
-        await message.answer("❌ Отмена.", reply_markup=main_menu)
+        if data.get("custom_habit_flow") == "track":
+            main_menu = await get_dynamic_main_menu(message.from_user.id)
+            await message.answer("❌ Действие отменено.", reply_markup=main_menu)
+        else:
+            await message.answer(
+                "❌ Действие отменено.",
+                parse_mode="Markdown",
+                reply_markup=management_menu,
+            )
         return
     
     if not message.text:
-        await message.answer("❓ Пожалуйста, введите значение:")
+        await message.answer(
+            "❓ Пожалуйста, введите значение:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+            ])
+        )
         return
     
     data = await state.get_data()
@@ -295,7 +353,12 @@ async def custom_habit_value_manual(message: Message, state: FSMContext):
         else:
             value = float(value_text.replace(',', '.'))
     except ValueError:
-        await message.answer("❓ Введите корректное число:")
+        await message.answer(
+            "❓ Введите корректное число:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+            ])
+        )
         return
     
     await add_custom_habit(message.from_user.id, habit_name, habit_type)
@@ -338,7 +401,11 @@ async def track_custom_habit(callback: CallbackQuery, state: FSMContext):
         await callback.answer("❌ Привычка не найдена")
         return
     
-    await state.update_data(custom_habit_name=habit_name, custom_habit_type=habit_type)
+    await state.update_data(
+        custom_habit_name=habit_name,
+        custom_habit_type=habit_type,
+        custom_habit_flow="track",
+    )
     
     if habit_type == 'time':
         await state.set_state(HabitStates.waiting_for_custom_habit_hour)
@@ -368,9 +435,11 @@ async def track_custom_habit(callback: CallbackQuery, state: FSMContext):
         await state.set_state(HabitStates.waiting_for_custom_habit_notes)
         await callback.message.edit_text(
             f"📝 *Отмечаем привычку:* {habit_name}\n\n"
-            f"🔢 Введите количество:\n\n"
-            f"Или отправьте /cancel для отмены.",
-            parse_mode="Markdown"
+            f"🔢 Введите количество:",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="habit_flow_cancel")]
+            ])
         )
     await callback.answer()
 
@@ -380,11 +449,11 @@ async def delete_habit_start(callback: CallbackQuery):
     habits = await get_user_custom_habits(callback.from_user.id)
     
     if not habits:
-        main_menu = await get_dynamic_main_menu(callback.from_user.id)
         await callback.message.edit_text(
             "❌ У вас пока нет добавленных привычек.\n\n"
-            "Используйте «➕ Добавить привычку», чтобы создать первую!",
-            reply_markup=main_menu
+            "Используйте «➕ Добавить новую привычку», чтобы создать первую!",
+            parse_mode="Markdown",
+            reply_markup=management_menu,
         )
         await callback.answer()
         return
@@ -392,7 +461,7 @@ async def delete_habit_start(callback: CallbackQuery):
     buttons = []
     for hid, name, h_type in habits:
         buttons.append([InlineKeyboardButton(text=f"❌ {name}", callback_data=f"delete_habit_{hid}")])
-    buttons.append([InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_main")])
+    buttons.append([InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_management")])
     
     keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
     await callback.message.edit_text(
@@ -416,21 +485,41 @@ async def delete_habit_confirm(callback: CallbackQuery):
     
     if habit_name:
         await delete_custom_habit(callback.from_user.id, habit_name)
+        main_menu = await get_dynamic_main_menu(callback.from_user.id)
         await callback.message.edit_text(
             f"✅ *Привычка «{habit_name}» удалена!*",
-            parse_mode="Markdown"
+            parse_mode="Markdown",
+            reply_markup=main_menu
         )
-        
-        main_menu = await get_dynamic_main_menu(callback.from_user.id)
-        await callback.message.answer("Главное меню обновлено:", reply_markup=main_menu)
     else:
         await callback.message.edit_text("❌ Привычка не найдена.")
     
     await callback.answer()
 
 # ==================== ОТМЕНА ====================
+@router.callback_query(lambda c: c.data == "habit_flow_cancel")
+async def habit_flow_cancel(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    flow = data.get("custom_habit_flow")
+    await state.clear()
+    if flow == "track":
+        await _open_main_menu(callback)
+    else:
+        await _open_management(callback)
+    await callback.answer()
+
+
 @router.message(lambda message: message.text == "/cancel" and message.from_user.id)
 async def cancel_action(message: Message, state: FSMContext):
+    data = await state.get_data()
+    flow = data.get("custom_habit_flow")
     await state.clear()
-    main_menu = await get_dynamic_main_menu(message.from_user.id)
-    await message.answer("❌ Действие отменено.", reply_markup=main_menu)
+    if flow == "track":
+        main_menu = await get_dynamic_main_menu(message.from_user.id)
+        await message.answer("❌ Действие отменено.", reply_markup=main_menu)
+    else:
+        await message.answer(
+            "❌ Действие отменено.",
+            parse_mode="Markdown",
+            reply_markup=management_menu,
+        )

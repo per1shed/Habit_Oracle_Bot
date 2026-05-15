@@ -3,7 +3,7 @@ from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKe
 from aiogram.fsm.context import FSMContext
 
 from database import reset_user_data
-from keyboards import get_dynamic_main_menu
+from keyboards import get_dynamic_main_menu, management_menu, MANAGEMENT_TEXT
 
 router = Router()
 
@@ -21,7 +21,6 @@ async def reset_data_confirm(callback: CallbackQuery):
         "Будут удалены:\n"
         "• Все привычки (спорт, сон, работа)\n"
         "• Пользовательские привычки\n"
-        "• Все заметки и события\n"
         "• Все финансовые операции\n"
         "• Настройки бюджета и напоминаний\n\n"
         "Это действие невозможно отменить!",
@@ -33,22 +32,20 @@ async def reset_data_confirm(callback: CallbackQuery):
 @router.callback_query(lambda c: c.data == "confirm_reset")
 async def confirm_reset(callback: CallbackQuery):
     await reset_user_data(callback.from_user.id)
-    
     main_menu = await get_dynamic_main_menu(callback.from_user.id)
     await callback.message.edit_text(
-        "✅ *Все ваши данные успешно сброшены!*\n\n"
-        "Вы можете начать использование бота с чистого листа.",
-        parse_mode="Markdown"
+        "✅ *Все данные сброшены!*\n\nМожете начать с чистого листа.",
+        parse_mode="Markdown",
+        reply_markup=main_menu
     )
-    await callback.message.answer("Главное меню:", reply_markup=main_menu)
     await callback.answer()
 
 @router.callback_query(lambda c: c.data == "cancel_reset")
-async def cancel_reset(callback: CallbackQuery):
-    main_menu = await get_dynamic_main_menu(callback.from_user.id)
+async def cancel_reset(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
     await callback.message.edit_text(
-        "❌ Сброс данных отменён.",
-        parse_mode="Markdown"
+        MANAGEMENT_TEXT,
+        parse_mode="Markdown",
+        reply_markup=management_menu,
     )
-    await callback.message.answer("Главное меню:", reply_markup=main_menu)
     await callback.answer()

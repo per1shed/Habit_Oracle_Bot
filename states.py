@@ -36,24 +36,11 @@ class HabitStates(StatesGroup):
     waiting_for_custom_habit_minute = State()
     waiting_for_custom_habit_rating = State()
     
-    # Заметки
-    waiting_for_note_title = State()
-    waiting_for_note_content = State()
-    waiting_for_note_date = State()
-    waiting_for_note_delete = State()
-    
-    # События
-    waiting_for_event_title = State()
-    waiting_for_event_date = State()
-    waiting_for_event_time = State()
-    waiting_for_event_delete = State()
-    
     # Финансы
     waiting_for_finance_type = State()
     waiting_for_finance_amount = State()
     waiting_for_finance_category = State()
     waiting_for_finance_notes = State()
-    waiting_for_exchange_rate = State()
     waiting_for_budget_amount = State()
     waiting_for_goal_amount = State()
     

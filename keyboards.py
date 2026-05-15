@@ -1,30 +1,37 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
+MAIN_MENU_TEXT = (
+    "📋 *Главное меню*\n"
+    "\n"
+    "Выберите действие кнопкой ниже 👇"
+)
+
+MANAGEMENT_TEXT = (
+    "🛠 *Управление*\n\n"
+    "Профиль, настройки, свои привычки и сброс данных."
+)
+
 # ==================== ГЛАВНОЕ МЕНЮ ====================
 main_menu = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="🏋️ Спорт", callback_data="menu_sport"), InlineKeyboardButton(text="😴 Сон", callback_data="menu_sleep"), InlineKeyboardButton(text="💼 Работа", callback_data="menu_work")],
-    [InlineKeyboardButton(text="🔮 Предсказание", callback_data="menu_predict"), InlineKeyboardButton(text="🤔 Что делать", callback_data="menu_action"), InlineKeyboardButton(text="🌍 Симулятор", callback_data="menu_simulator")],
-    [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats"), InlineKeyboardButton(text="📝 Заметки", callback_data="menu_notes"), InlineKeyboardButton(text="💰 Финансы", callback_data="menu_finance")],
-    [InlineKeyboardButton(text="📏 Вес и рост", callback_data="menu_body_stats"), InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu_settings")],
-    [InlineKeyboardButton(text="➕ Добавить привычку", callback_data="menu_add_habit"), InlineKeyboardButton(text="🗑️ Удалить привычку", callback_data="menu_delete_habit")],
-    [InlineKeyboardButton(text="🗑️ Сбросить данные", callback_data="menu_reset")]
+    [InlineKeyboardButton(text="🏋️ Спорт", callback_data="menu_sport"), InlineKeyboardButton(text="😴 Сон", callback_data="menu_sleep")],
+    [InlineKeyboardButton(text="💼 Работа", callback_data="menu_work"), InlineKeyboardButton(text="💰 Финансы", callback_data="menu_finance")],
+    [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats"), InlineKeyboardButton(text="🔮 Прогноз", callback_data="menu_predict")],
+    [InlineKeyboardButton(text="🛠 Управление", callback_data="menu_management")],
 ])
 
-# ==================== МЕНЮ ЗАМЕТОК ====================
-notes_menu = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="➕ Новая заметка", callback_data="notes_new")],
-    [InlineKeyboardButton(text="📋 Мои заметки", callback_data="notes_list")],
-    [InlineKeyboardButton(text="📅 Календарь событий", callback_data="notes_calendar")],
-    [InlineKeyboardButton(text="➕ Новое событие", callback_data="notes_new_event")],
-    [InlineKeyboardButton(text="🔙 Назад в главное меню", callback_data="back_to_main")]
+# ==================== УПРАВЛЕНИЕ (профиль, настройки, привычки) ====================
+management_menu = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="➕ Добавить новую привычку", callback_data="menu_add_habit")],
+    [InlineKeyboardButton(text="🗑️ Удалить привычку", callback_data="menu_delete_habit")],
+    [InlineKeyboardButton(text="👤 Профиль", callback_data="menu_profile"), InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu_settings")],
+    [InlineKeyboardButton(text="🗑️ Сброс данных", callback_data="menu_reset"), InlineKeyboardButton(text="🏠 Главное меню", callback_data="back_to_main")],
 ])
 
 # ==================== МЕНЮ ФИНАНСОВ ====================
 finance_menu = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="💰 Доход", callback_data="fin_income"), InlineKeyboardButton(text="💸 Расход", callback_data="fin_expense")],
     [InlineKeyboardButton(text="🎯 Бюджет", callback_data="fin_budget"), InlineKeyboardButton(text="📈 Отчет", callback_data="fin_report")],
-    [InlineKeyboardButton(text="💱 Курс валют", callback_data="fin_currency")],
-    [InlineKeyboardButton(text="🔙 Назад в главное меню", callback_data="back_to_main")]
+    [InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ СНА ====================
@@ -32,12 +39,14 @@ sleep_hours_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="4", callback_data="sleep_hours_4"), InlineKeyboardButton(text="5", callback_data="sleep_hours_5"), InlineKeyboardButton(text="6", callback_data="sleep_hours_6")],
     [InlineKeyboardButton(text="7", callback_data="sleep_hours_7"), InlineKeyboardButton(text="8", callback_data="sleep_hours_8"), InlineKeyboardButton(text="9", callback_data="sleep_hours_9")],
     [InlineKeyboardButton(text="10", callback_data="sleep_hours_10"), InlineKeyboardButton(text="11", callback_data="sleep_hours_11"), InlineKeyboardButton(text="12", callback_data="sleep_hours_12")],
-    [InlineKeyboardButton(text="✏️ Своё значение", callback_data="sleep_hours_custom")]
+    [InlineKeyboardButton(text="✏️ Своё значение", callback_data="sleep_hours_custom")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 sleep_minutes_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="00", callback_data="sleep_minutes_0"), InlineKeyboardButton(text="15", callback_data="sleep_minutes_15")],
-    [InlineKeyboardButton(text="30", callback_data="sleep_minutes_30"), InlineKeyboardButton(text="45", callback_data="sleep_minutes_45")]
+    [InlineKeyboardButton(text="30", callback_data="sleep_minutes_30"), InlineKeyboardButton(text="45", callback_data="sleep_minutes_45")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 sleep_quality_keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -51,7 +60,8 @@ sleep_quality_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     ],
     [
         InlineKeyboardButton(text="😫 Ужасный", callback_data="sleep_quality_terrible")
-    ]
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ СПОРТА ====================
@@ -61,8 +71,8 @@ sport_type_keyboard = InlineKeyboardMarkup(inline_keyboard=[
         InlineKeyboardButton(text="🏋️ Силовая", callback_data="sport_type_strength")
     ],
     [
-        InlineKeyboardButton(text="🧘 Йога/Стретчинг", callback_data="sport_type_yoga"),
-        InlineKeyboardButton(text="⚽ Командный спорт", callback_data="sport_type_team")
+        InlineKeyboardButton(text="🧘 Йога", callback_data="sport_type_yoga"),
+        InlineKeyboardButton(text="⚽ Команда", callback_data="sport_type_team")
     ],
     [
         InlineKeyboardButton(text="🏊 Плавание", callback_data="sport_type_swim"),
@@ -70,33 +80,26 @@ sport_type_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     ],
     [
         InlineKeyboardButton(text="🎯 Другое", callback_data="sport_type_other")
-    ]
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 sport_intensity_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="💪 Высокая (90-100%)", callback_data="sport_intensity_high"),
-        InlineKeyboardButton(text="👍 Средняя (70-80%)", callback_data="sport_intensity_medium")
-    ],
-    [
-        InlineKeyboardButton(text="🌱 Низкая (50-60%)", callback_data="sport_intensity_low"),
-        InlineKeyboardButton(text="🛌 Восстановительная", callback_data="sport_intensity_recovery")
-    ]
+    [InlineKeyboardButton(text="💪 Высокая", callback_data="sport_intensity_high")],
+    [InlineKeyboardButton(text="👍 Средняя", callback_data="sport_intensity_medium")],
+    [InlineKeyboardButton(text="🌱 Низкая", callback_data="sport_intensity_low")],
+    [InlineKeyboardButton(text="🛌 Восстановление", callback_data="sport_intensity_recovery")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 sport_feeling_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="🎉 Отлично! Прилив энергии", callback_data="sport_feeling_excellent"),
-        InlineKeyboardButton(text="😊 Хорошо, доволен", callback_data="sport_feeling_good")
-    ],
-    [
-        InlineKeyboardButton(text="😐 Нормально, как обычно", callback_data="sport_feeling_normal"),
-        InlineKeyboardButton(text="😫 Устал, но доволен", callback_data="sport_feeling_tired")
-    ],
-    [
-        InlineKeyboardButton(text="🤕 Боль/Дискомфорт", callback_data="sport_feeling_pain"),
-        InlineKeyboardButton(text="😞 Нет сил, разочарован", callback_data="sport_feeling_exhausted")
-    ]
+    [InlineKeyboardButton(text="🎉 Отлично", callback_data="sport_feeling_excellent")],
+    [InlineKeyboardButton(text="😊 Хорошо", callback_data="sport_feeling_good")],
+    [InlineKeyboardButton(text="😐 Нормально", callback_data="sport_feeling_normal")],
+    [InlineKeyboardButton(text="😫 Устал", callback_data="sport_feeling_tired")],
+    [InlineKeyboardButton(text="🤕 Боль", callback_data="sport_feeling_pain")],
+    [InlineKeyboardButton(text="😞 Нет сил", callback_data="sport_feeling_exhausted")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ РАБОТЫ ====================
@@ -109,7 +112,8 @@ work_quality_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [
         InlineKeyboardButton(text="⚠️ Плохо", callback_data="work_quality_bad"),
         InlineKeyboardButton(text="🔥 Выгорание", callback_data="work_quality_burnout")
-    ]
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ ВЫБОРА ВРЕМЕНИ (РАБОТА) ====================
@@ -124,6 +128,7 @@ def create_hours_keyboard(prefix: str):
             row = []
     if row:
         buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def create_minutes_keyboard(prefix: str):
@@ -134,14 +139,16 @@ def create_minutes_keyboard(prefix: str):
             InlineKeyboardButton(text="15", callback_data=f"{prefix}_minute_15"),
             InlineKeyboardButton(text="30", callback_data=f"{prefix}_minute_30"),
             InlineKeyboardButton(text="45", callback_data=f"{prefix}_minute_45")
-        ]
+        ],
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
     ])
 
 confirm_time_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [
         InlineKeyboardButton(text="✅ Подтвердить", callback_data="confirm_time"),
         InlineKeyboardButton(text="🔄 Изменить", callback_data="change_time")
-    ]
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ СПОРТА (ДЛИТЕЛЬНОСТЬ) ====================
@@ -160,45 +167,45 @@ def create_duration_keyboard():
         ],
         [
             InlineKeyboardButton(text="✏️ Своё значение", callback_data="sport_duration_custom")
-        ]
+        ],
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
     ])
 
 sport_confirm_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [
         InlineKeyboardButton(text="✅ Сохранить", callback_data="sport_confirm"),
         InlineKeyboardButton(text="🔄 Изменить", callback_data="sport_change")
-    ]
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ ПОЛЬЗОВАТЕЛЬСКИХ ПРИВЫЧЕК ====================
 habit_type_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [
-        InlineKeyboardButton(text="⏱️ Время (часы)", callback_data="habit_type_time"),
-        InlineKeyboardButton(text="🔢 Количество (разы)", callback_data="habit_type_count")
+        InlineKeyboardButton(text="⏱️ Время", callback_data="habit_type_time"),
+        InlineKeyboardButton(text="🔢 Кол-во", callback_data="habit_type_count")
     ],
     [
         InlineKeyboardButton(text="✅ Да/Нет", callback_data="habit_type_bool"),
-        InlineKeyboardButton(text="⭐ Оценка (1-10)", callback_data="habit_type_rating")
-    ]
+        InlineKeyboardButton(text="⭐ Оценка", callback_data="habit_type_rating")
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 bool_choice_keyboard = InlineKeyboardMarkup(inline_keyboard=[
     [
         InlineKeyboardButton(text="✅ Да", callback_data="bool_yes"),
         InlineKeyboardButton(text="❌ Нет", callback_data="bool_no")
-    ]
+    ],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_main")]
 ])
 
 # ==================== КЛАВИАТУРЫ ДЛЯ НАСТРОЕК ====================
 goal_choice_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="🏋️ Спорт (дней в неделю)", callback_data="goal_sport"),
-        InlineKeyboardButton(text="😴 Сон (часов в сутки)", callback_data="goal_sleep")
-    ],
-    [
-        InlineKeyboardButton(text="💼 Работа (дней в неделю)", callback_data="goal_work"),
-        InlineKeyboardButton(text="❌ Отмена", callback_data="goal_cancel")
-    ]
+    [InlineKeyboardButton(text="🏋️ Спорт", callback_data="goal_sport")],
+    [InlineKeyboardButton(text="😴 Сон", callback_data="goal_sleep")],
+    [InlineKeyboardButton(text="💼 Работа", callback_data="goal_work")],
+    [InlineKeyboardButton(text="❌ Отмена", callback_data="goal_cancel")]
 ])
 
 def create_reminder_hours_keyboard():
@@ -212,6 +219,7 @@ def create_reminder_hours_keyboard():
             row = []
     if row:
         buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="❌ Отмена", callback_data="menu_settings")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def create_reminder_minutes_keyboard():
@@ -222,18 +230,15 @@ def create_reminder_minutes_keyboard():
             InlineKeyboardButton(text="15", callback_data="reminder_minute_15"),
             InlineKeyboardButton(text="30", callback_data="reminder_minute_30"),
             InlineKeyboardButton(text="45", callback_data="reminder_minute_45")
-        ]
+        ],
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="menu_settings")]
     ])
 
 reminder_control_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="⏰ Включить напоминания", callback_data="reminder_enable"),
-        InlineKeyboardButton(text="🔕 Выключить напоминания", callback_data="reminder_disable")
-    ],
-    [
-        InlineKeyboardButton(text="🕐 Изменить время", callback_data="reminder_change_time"),
-        InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_settings")
-    ]
+    [InlineKeyboardButton(text="⏰ Включить", callback_data="reminder_enable")],
+    [InlineKeyboardButton(text="🔕 Выключить", callback_data="reminder_disable")],
+    [InlineKeyboardButton(text="🕐 Изменить время", callback_data="reminder_change_time")],
+    [InlineKeyboardButton(text="◀️ Назад", callback_data="menu_settings"), InlineKeyboardButton(text="🏠 Меню", callback_data="back_to_main")]
 ])
 
 # ==================== ФИНАНСОВЫЕ КЛАВИАТУРЫ ====================
@@ -279,171 +284,16 @@ finance_stats_keyboard = InlineKeyboardMarkup(inline_keyboard=[
         InlineKeyboardButton(text="📉 За 3 месяца", callback_data="stats_quarter"),
         InlineKeyboardButton(text="📅 За год", callback_data="stats_year")
     ],
-    [
-        InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_finance_menu")
-    ]
+    [InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_finance_menu"), InlineKeyboardButton(text="🏠 Меню", callback_data="back_to_main")]
 ])
 
 budget_menu_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="🎯 Установить бюджет", callback_data="set_budget"),
-        InlineKeyboardButton(text="💰 Установить цель", callback_data="set_savings_goal")
-    ],
-    [
-        InlineKeyboardButton(text="📊 Текущий бюджет", callback_data="view_budget"),
-        InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_finance_menu")
-    ]
+    [InlineKeyboardButton(text="🎯 Бюджет", callback_data="set_budget"), InlineKeyboardButton(text="💰 Цель", callback_data="set_savings_goal")],
+    [InlineKeyboardButton(text="📊 Текущий", callback_data="view_budget")],
+    [InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_finance_menu"), InlineKeyboardButton(text="🏠 Меню", callback_data="back_to_main")]
 ])
-
-currency_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-    [
-        InlineKeyboardButton(text="🇺🇸 USD", callback_data="base_currency_USD"),
-        InlineKeyboardButton(text="🇪🇺 EUR", callback_data="base_currency_EUR"),
-        InlineKeyboardButton(text="🇬🇧 GBP", callback_data="base_currency_GBP")
-    ],
-    [
-        InlineKeyboardButton(text="🇯🇵 JPY", callback_data="base_currency_JPY"),
-        InlineKeyboardButton(text="🇨🇳 CNY", callback_data="base_currency_CNY"),
-        InlineKeyboardButton(text="🇨🇭 CHF", callback_data="base_currency_CHF")
-    ],
-    [
-        InlineKeyboardButton(text="🇨🇦 CAD", callback_data="base_currency_CAD"),
-        InlineKeyboardButton(text="🇦🇺 AUD", callback_data="base_currency_AUD"),
-        InlineKeyboardButton(text="🇹🇷 TRY", callback_data="base_currency_TRY")
-    ],
-    [
-        InlineKeyboardButton(text="🇰🇿 KZT", callback_data="base_currency_KZT"),
-        InlineKeyboardButton(text="🇷🇺 RUB", callback_data="base_currency_RUB"),
-        InlineKeyboardButton(text="🇺🇦 UAH", callback_data="base_currency_UAH")
-    ],
-    [
-        InlineKeyboardButton(text="🇧🇾 BYN", callback_data="base_currency_BYN"),
-        InlineKeyboardButton(text="🇵🇱 PLN", callback_data="base_currency_PLN"),
-        InlineKeyboardButton(text="🇮🇳 INR", callback_data="base_currency_INR")
-    ],
-    [
-        InlineKeyboardButton(text="🔙 Назад в финансы", callback_data="back_to_finance_menu")
-    ]
-])
-
-# ==================== КЛАВИАТУРЫ ДЛЯ КАЛЕНДАРЯ ====================
-def create_calendar_keyboard(year: int, month: int, events_dates: list = None):
-    """Создает клавиатуру-календарь для выбора даты"""
-    from datetime import date
-    import calendar
-    
-    if events_dates is None:
-        events_dates = []
-    
-    months_ru = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-                 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
-    
-    weekdays_ru = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-    
-    cal = calendar.monthcalendar(year, month)
-    
-    keyboard = []
-    
-    header = f"{months_ru[month-1]} {year}"
-    keyboard.append([InlineKeyboardButton(text=f"📅 {header}", callback_data="ignore")])
-    
-    keyboard.append([InlineKeyboardButton(text=day, callback_data="ignore") for day in weekdays_ru])
-    
-    for week in cal:
-        row = []
-        for day in week:
-            if day == 0:
-                row.append(InlineKeyboardButton(text=" ", callback_data="ignore"))
-            else:
-                date_str = f"{year:04d}-{month:02d}-{day:02d}"
-                emoji = "📌" if date_str in events_dates else "  "
-                row.append(InlineKeyboardButton(text=f"{day:2d}{emoji}", callback_data=f"date_{date_str}"))
-        keyboard.append(row)
-    
-    keyboard.append([
-        InlineKeyboardButton(text="◀️ Назад", callback_data=f"calendar_{year}_{month-1}"),
-        InlineKeyboardButton(text="Сегодня", callback_data="calendar_today"),
-        InlineKeyboardButton(text="Вперед ▶️", callback_data=f"calendar_{year}_{month+1}")
-    ])
-    
-    keyboard.append([InlineKeyboardButton(text="🔙 Назад в меню", callback_data="back_to_notes_menu")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=keyboard)
-
-def create_notes_keyboard(notes):
-    """Создает клавиатуру со списком заметок"""
-    buttons = []
-    for note_id, title, _, _ in notes:
-        buttons.append([InlineKeyboardButton(text=f"📌 {title[:30]}", callback_data=f"note_{note_id}")])
-    
-    if buttons:
-        buttons.append([InlineKeyboardButton(text="❌ Удалить заметку", callback_data="delete_note")])
-        buttons.append([InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_notes_menu")])
-    else:
-        buttons.append([InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_notes_menu")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
-
-def create_events_keyboard(events):
-    """Создает клавиатуру со списком событий на день"""
-    buttons = []
-    for event_id, title, desc, event_date, event_time in events:
-        time_str = f" в {event_time}" if event_time else ""
-        date_str = format_date_iso_to_dm(event_date) if event_date else ""
-        buttons.append([InlineKeyboardButton(text=f"📌 {title}{time_str} ({date_str})", callback_data=f"event_{event_id}")])
-    
-    buttons.append([InlineKeyboardButton(text="➕ Добавить событие", callback_data="add_event")])
-    buttons.append([InlineKeyboardButton(text="🗑️ Удалить событие", callback_data="delete_event")])
-    buttons.append([InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_notes_menu")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
-
-def create_event_delete_keyboard(events):
-    """Создает клавиатуру для удаления событий"""
-    buttons = []
-    for event_id, title, desc, event_date, event_time in events:
-        time_str = f" в {event_time}" if event_time else ""
-        date_str = format_date_iso_to_dm(event_date) if event_date else ""
-        buttons.append([InlineKeyboardButton(text=f"❌ {title}{time_str} ({date_str})", callback_data=f"del_event_{event_id}")])
-    
-    buttons.append([InlineKeyboardButton(text="🔙 Отмена", callback_data="back_to_calendar")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
-
-def create_note_delete_keyboard(notes):
-    """Создает клавиатуру для удаления заметок"""
-    buttons = []
-    for note_id, title, _, _ in notes:
-        buttons.append([InlineKeyboardButton(text=f"❌ {title[:30]}", callback_data=f"del_note_{note_id}")])
-    
-    buttons.append([InlineKeyboardButton(text="🔙 Отмена", callback_data="back_to_notes_menu")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
-
-def create_time_keyboard():
-    """Создает клавиатуру для выбора времени"""
-    hours = []
-    row = []
-    for hour in range(0, 24):
-        row.append(InlineKeyboardButton(text=f"{hour:02d}:00", callback_data=f"time_{hour:02d}_00"))
-        if len(row) == 4:
-            hours.append(row)
-            row = []
-    if row:
-        hours.append(row)
-    
-    return InlineKeyboardMarkup(inline_keyboard=hours)
 
 # ==================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ====================
-def format_date_iso_to_dm(iso_date: str) -> str:
-    """Преобразует дату из формата ГГГГ-ММ-ДД в ДД.ММ.ГГГГ"""
-    try:
-        from datetime import datetime
-        dt = datetime.strptime(iso_date, '%Y-%m-%d')
-        return dt.strftime('%d.%m.%Y')
-    except:
-        return iso_date
-
 def get_type_emoji(habit_type: str) -> str:
     emojis = {
         'time': '⏱️',
@@ -478,17 +328,16 @@ async def get_dynamic_main_menu(user_id: int):
     """Создает главное меню с учетом пользовательских привычек"""
     from database import get_user_custom_habits
     
-    menu_keyboard = [
-        [InlineKeyboardButton(text="🏋️ Спорт", callback_data="menu_sport"), InlineKeyboardButton(text="😴 Сон", callback_data="menu_sleep"), InlineKeyboardButton(text="💼 Работа", callback_data="menu_work")],
-        [InlineKeyboardButton(text="🔮 Предсказание", callback_data="menu_predict"), InlineKeyboardButton(text="🤔 Что делать", callback_data="menu_action"), InlineKeyboardButton(text="🌍 Симулятор", callback_data="menu_simulator")],
-        [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats"), InlineKeyboardButton(text="📝 Заметки", callback_data="menu_notes"), InlineKeyboardButton(text="💰 Финансы", callback_data="menu_finance")],
-        [InlineKeyboardButton(text="📏 Вес и рост", callback_data="menu_body_stats"), InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu_settings")],
-        [InlineKeyboardButton(text="➕ Добавить привычку", callback_data="menu_add_habit"), InlineKeyboardButton(text="🗑️ Удалить привычку", callback_data="menu_delete_habit")],
-        [InlineKeyboardButton(text="🗑️ Сбросить данные", callback_data="menu_reset")]
+    rows = [
+        [InlineKeyboardButton(text="🏋️ Спорт", callback_data="menu_sport"), InlineKeyboardButton(text="😴 Сон", callback_data="menu_sleep")],
+        [InlineKeyboardButton(text="💼 Работа", callback_data="menu_work"), InlineKeyboardButton(text="💰 Финансы", callback_data="menu_finance")],
+        [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats"), InlineKeyboardButton(text="🔮 Прогноз", callback_data="menu_predict")],
     ]
-    
+
     habits = await get_user_custom_habits(user_id)
     for habit_id, name, h_type in habits:
-        menu_keyboard.append([InlineKeyboardButton(text=f"{get_type_emoji(h_type)} {name}", callback_data=f"track_{habit_id}")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=menu_keyboard)
+        rows.append([InlineKeyboardButton(text=f"{get_type_emoji(h_type)} {name}", callback_data=f"track_{habit_id}")])
+
+    rows.append([InlineKeyboardButton(text="🛠 Управление", callback_data="menu_management")])
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)

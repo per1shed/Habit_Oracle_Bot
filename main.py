@@ -12,14 +12,11 @@ from database import init_db
 from handlers import (
     start,
     predictor,
-    action_helper,
-    simulator,
     stats,
     settings,
     habits,
     reminders,
     custom_habits,
-    notes,
     finance,
     reset,
     body_stats,
@@ -59,28 +56,15 @@ async def main():
     await reminders.load_all_reminders()
     print("✅ Напоминания загружены")
 
-    # Функция для обновления курсов валют
-    async def update_rates():
-        from handlers.finance import update_all_exchange_rates
-
-        await update_all_exchange_rates()
-
-    # Добавляем задачу на обновление курсов каждые 6 часов
-    scheduler.add_job(update_rates, "interval", hours=6, id="update_rates")
-    print("💱 Запланировано обновление курсов валют каждые 6 часов")
-
     # Подключаем все роутеры
     print("🔌 Подключение обработчиков...")
     dp.include_router(start.router)
     dp.include_router(predictor.router)
-    dp.include_router(action_helper.router)
-    dp.include_router(simulator.router)
     dp.include_router(stats.router)
     dp.include_router(settings.router)
     dp.include_router(habits.router)
     dp.include_router(reminders.router)
     dp.include_router(custom_habits.router)
-    dp.include_router(notes.router)
     dp.include_router(finance.router)
     dp.include_router(reset.router)
     dp.include_router(body_stats.router)

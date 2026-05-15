@@ -1,153 +1,15 @@
-import aiohttp
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
-from datetime import datetime, date, timedelta
 
 from database import (
     add_transaction, get_transactions, get_finance_stats,
-    set_budget, get_budget, set_exchange_rate, get_exchange_rate
+    set_budget, get_budget,
 )
-from keyboards import get_dynamic_main_menu, finance_menu
+from keyboards import finance_menu
 from states import HabitStates
 
 router = Router()
-
-# Список популярных валют с флагами
-POPULAR_CURRENCIES = {
-    'USD': '🇺🇸 USD',
-    'EUR': '🇪🇺 EUR',
-    'GBP': '🇬🇧 GBP',
-    'JPY': '🇯🇵 JPY',
-    'CNY': '🇨🇳 CNY',
-    'CHF': '🇨🇭 CHF',
-    'CAD': '🇨🇦 CAD',
-    'AUD': '🇦🇺 AUD',
-    'TRY': '🇹🇷 TRY',
-    'KZT': '🇰🇿 KZT',
-    'RUB': '🇷🇺 RUB',
-    'UAH': '🇺🇦 UAH',
-    'BYN': '🇧🇾 BYN',
-    'PLN': '🇵🇱 PLN',
-    'INR': '🇮🇳 INR'
-}
-
-# Клавиатура для выбора валюты
-def create_currency_keyboard():
-    buttons = []
-    row = []
-    for code, name in POPULAR_CURRENCIES.items():
-        row.append(InlineKeyboardButton(text=name, callback_data=f"base_currency_{code}"))
-        if len(row) == 2:
-            buttons.append(row)
-            row = []
-    if row:
-        buttons.append(row)
-    
-    buttons.append([InlineKeyboardButton(text="🔙 Назад в финансы", callback_data="back_to_finance_menu")])
-    
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
-
-async def get_exchange_rates(base_currency: str = 'RUB') -> dict:
-    """Получает курсы валют из открытого API"""
-    try:
-        url = f"https://api.exchangerate-api.com/v4/latest/{base_currency}"
-        
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url, timeout=10) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    rates = data.get('rates', {})
-                    result = {}
-                    for code, name in POPULAR_CURRENCIES.items():
-                        if code in rates:
-                            result[code] = {'rate': rates[code], 'name': name}
-                    return result
-    except Exception as e:
-        print(f"Error fetching exchange rates: {e}")
-    
-    return None
-
-@router.callback_query(lambda c: c.data == "fin_currency")
-async def currency_menu(callback: CallbackQuery):
-    keyboard = create_currency_keyboard()
-    await callback.message.edit_text(
-        "💱 *Выбор валюты*\n\n"
-        "Выберите вашу родную валюту:",
-        parse_mode="Markdown",
-        reply_markup=keyboard
-    )
-    await callback.answer()
-
-@router.callback_query(lambda c: c.data.startswith('base_currency_'))
-async def get_currency_rates(callback: CallbackQuery):
-    base_currency = callback.data.split('_')[2]
-    
-    await callback.message.edit_text(
-        f"🔄 *Загрузка курсов для {base_currency}...*\n\n"
-        f"Пожалуйста, подождите...",
-        parse_mode="Markdown"
-    )
-    
-    rates = await get_exchange_rates(base_currency)
-    
-    if not rates:
-        await callback.message.edit_text(
-            f"❌ *Не удалось получить курсы для {base_currency}*\n\n"
-            f"Попробуйте позже или выберите другую валюту.",
-            parse_mode="Markdown",
-            reply_markup=create_currency_keyboard()
-        )
-        await callback.answer()
-        return
-    
-    await set_exchange_rate(callback.from_user.id, base_currency, 1.0)
-    
-    # Словарь флагов для валют
-    currency_flags = {
-        'USD': '🇺🇸', 'EUR': '🇪🇺', 'GBP': '🇬🇧', 'JPY': '🇯🇵', 'CNY': '🇨🇳',
-        'CHF': '🇨🇭', 'CAD': '🇨🇦', 'AUD': '🇦🇺', 'TRY': '🇹🇷', 'KZT': '🇰🇿',
-        'RUB': '🇷🇺', 'UAH': '🇺🇦', 'BYN': '🇧🇾', 'PLN': '🇵🇱', 'INR': '🇮🇳'
-    }
-    
-    response = f"💱 *Курсы валют относительно {base_currency}*\n\n"
-    response += f"📅 *{datetime.now().strftime('%d.%m.%Y %H:%M')}*\n\n"
-    
-    # Получаем флаг для базовой валюты
-    base_flag = currency_flags.get(base_currency, '🏳️')
-    
-    for code, data in sorted(rates.items(), key=lambda x: x[1]['name']):
-        rate = data['rate']
-        flag = currency_flags.get(code, '🏳️')
-        
-        if rate < 0.01:
-            response += f"• {flag} 1 {code} = {rate:.6f} {base_currency}\n"
-        elif rate < 1:
-            response += f"• {flag} 1 {code} = {rate:.4f} {base_currency}\n"
-        else:
-            response += f"• {flag} 1 {code} = {rate:.2f} {base_currency}\n"
-    
-    response += f"\n• {base_flag} 1 {base_currency} = 1.00 {base_currency}\n\n"
-    response += f"📊 *Курсы обновлены автоматически из открытого источника*"
-    
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔄 Другая валюта", callback_data="change_base_currency")],
-        [InlineKeyboardButton(text="🔙 Назад в финансы", callback_data="back_to_finance_menu")]
-    ])
-    
-    await callback.message.edit_text(response, parse_mode="Markdown", reply_markup=keyboard)
-    await callback.answer()
-
-@router.callback_query(lambda c: c.data == "change_base_currency")
-async def change_base_currency(callback: CallbackQuery):
-    await callback.message.edit_text(
-        "💱 *Выбор валюты*\n\n"
-        "Выберите вашу родную валюту:",
-        parse_mode="Markdown",
-        reply_markup=create_currency_keyboard()
-    )
-    await callback.answer()
-
 
 # ==================== ОСНОВНЫЕ ФУНКЦИИ ФИНАНСОВ ====================
 @router.callback_query(lambda c: c.data == "menu_finance")
@@ -164,11 +26,13 @@ async def finance_main(callback: CallbackQuery):
 async def add_income_start(callback: CallbackQuery, state: FSMContext):
     await state.update_data(transaction_type="income")
     await state.set_state(HabitStates.waiting_for_finance_amount)
+    cancel_kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+    ])
     await callback.message.edit_text(
-        "💰 *Доход*\n\n"
-        "Введите сумму дохода в рублях:\n\n"
-        "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown"
+        "💰 *Доход*\n\nВведите сумму дохода в рублях:",
+        parse_mode="Markdown",
+        reply_markup=cancel_kb
     )
     await callback.answer()
 
@@ -176,11 +40,13 @@ async def add_income_start(callback: CallbackQuery, state: FSMContext):
 async def add_expense_start(callback: CallbackQuery, state: FSMContext):
     await state.update_data(transaction_type="expense")
     await state.set_state(HabitStates.waiting_for_finance_amount)
+    cancel_kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+    ])
     await callback.message.edit_text(
-        "💸 *Расход*\n\n"
-        "Введите сумму расхода в рублях:\n\n"
-        "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown"
+        "💸 *Расход*\n\nВведите сумму расхода в рублях:",
+        parse_mode="Markdown",
+        reply_markup=cancel_kb
     )
     await callback.answer()
 
@@ -205,14 +71,16 @@ async def finance_amount(message: Message, state: FSMContext):
             [InlineKeyboardButton(text="🛍️ Шопинг", callback_data="category_shopping")],
             [InlineKeyboardButton(text="🏥 Здоровье", callback_data="category_health")],
             [InlineKeyboardButton(text="📚 Образование", callback_data="category_education")],
-            [InlineKeyboardButton(text="💼 Другое", callback_data="category_other")]
+            [InlineKeyboardButton(text="💼 Другое", callback_data="category_other")],
+            [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
         ])
         
         income_categories = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="💼 Зарплата", callback_data="category_salary")],
             [InlineKeyboardButton(text="💝 Подарок", callback_data="category_gift")],
             [InlineKeyboardButton(text="📈 Инвестиции", callback_data="category_investment")],
-            [InlineKeyboardButton(text="🆓 Другое", callback_data="category_other_income")]
+            [InlineKeyboardButton(text="🆓 Другое", callback_data="category_other_income")],
+            [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
         ])
         
         data = await state.get_data()
@@ -233,7 +101,12 @@ async def finance_amount(message: Message, state: FSMContext):
                 reply_markup=expense_categories
             )
     except ValueError:
-        await message.answer("❓ Пожалуйста, введите корректную сумму:")
+        await message.answer(
+            "❓ Пожалуйста, введите корректную сумму:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+            ])
+        )
 
 @router.callback_query(lambda c: c.data.startswith('category_'))
 async def finance_category(callback: CallbackQuery, state: FSMContext):
@@ -314,9 +187,8 @@ async def budget_start(callback: CallbackQuery):
         budget_text = "🎯 *Бюджет*\n\nБюджет ещё не установлен.\n\nИспользуйте кнопки ниже для настройки:"
     
     budget_keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎯 Установить бюджет", callback_data="set_budget")],
-        [InlineKeyboardButton(text="💰 Установить цель", callback_data="set_savings_goal")],
-        [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_finance_menu")]
+        [InlineKeyboardButton(text="🎯 Бюджет", callback_data="set_budget"), InlineKeyboardButton(text="💰 Цель", callback_data="set_savings_goal")],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_finance_menu"), InlineKeyboardButton(text="🏠 Меню", callback_data="back_to_main")]
     ])
     
     await callback.message.edit_text(budget_text, parse_mode="Markdown", reply_markup=budget_keyboard)
@@ -362,7 +234,8 @@ async def finance_report(callback: CallbackQuery):
     await callback.answer()
 
 @router.callback_query(lambda c: c.data == "back_to_finance_menu")
-async def back_to_finance_menu(callback: CallbackQuery):
+async def back_to_finance_menu(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
     try:
         await callback.message.edit_text(
             "💰 *Финансовый учет*\n\nВыберите действие:",
@@ -380,11 +253,13 @@ async def back_to_finance_menu(callback: CallbackQuery):
 @router.callback_query(lambda c: c.data == "set_budget")
 async def set_budget_start(callback: CallbackQuery, state: FSMContext):
     await state.set_state(HabitStates.waiting_for_budget_amount)
+    cancel_kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+    ])
     await callback.message.edit_text(
-        "🎯 *Установка бюджета*\n\n"
-        "Введите месячный бюджет в рублях:\n\n"
-        "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown"
+        "🎯 *Установка бюджета*\n\nВведите месячный бюджет в рублях:",
+        parse_mode="Markdown",
+        reply_markup=cancel_kb
     )
     await callback.answer()
 
@@ -392,7 +267,7 @@ async def set_budget_start(callback: CallbackQuery, state: FSMContext):
 async def set_budget_amount(message: Message, state: FSMContext):
     if message.text == "/cancel":
         await state.clear()
-        await message.answer("❌ Отмена.", reply_markup=finance_menu)
+        await message.answer("❌ Действие отменено.", reply_markup=finance_menu)
         return
     
     try:
@@ -407,16 +282,23 @@ async def set_budget_amount(message: Message, state: FSMContext):
             reply_markup=finance_menu
         )
     except ValueError:
-        await message.answer("❓ Введите корректную сумму:")
+        await message.answer(
+            "❓ Введите корректную сумму:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+            ])
+        )
 
 @router.callback_query(lambda c: c.data == "set_savings_goal")
 async def set_goal_start(callback: CallbackQuery, state: FSMContext):
     await state.set_state(HabitStates.waiting_for_goal_amount)
+    cancel_kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+    ])
     await callback.message.edit_text(
-        "💰 *Цель накоплений*\n\n"
-        "Введите сумму, которую хотите накопить:\n\n"
-        "Или отправьте /cancel для отмены.",
-        parse_mode="Markdown"
+        "💰 *Цель накоплений*\n\nВведите сумму, которую хотите накопить:",
+        parse_mode="Markdown",
+        reply_markup=cancel_kb
     )
     await callback.answer()
 
@@ -424,7 +306,7 @@ async def set_goal_start(callback: CallbackQuery, state: FSMContext):
 async def set_goal_amount(message: Message, state: FSMContext):
     if message.text == "/cancel":
         await state.clear()
-        await message.answer("❌ Отмена.", reply_markup=finance_menu)
+        await message.answer("❌ Действие отменено.", reply_markup=finance_menu)
         return
     
     try:
@@ -441,4 +323,9 @@ async def set_goal_amount(message: Message, state: FSMContext):
             reply_markup=finance_menu
         )
     except ValueError:
-        await message.answer("❓ Введите корректную сумму:")
+        await message.answer(
+            "❓ Введите корректную сумму:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_finance_menu")]
+            ])
+        )
